@@ -1,3 +1,5 @@
+﻿import { drawBackdrop, drawHazards, drawZonesBack, drawZonesFront } from './scenery.js';
+
 const TAU = Math.PI * 2;
 
 function shade(hex, amt) {
@@ -84,65 +86,8 @@ export class Renderer {
     ctx.fillStyle = sky;
     ctx.fillRect(-20, -20, viewW + 40, 640);
 
-    // Finestre con travi di luce (parallasse lento)
-    const winStep = 480;
-    const startWin = Math.floor((camX * 0.12) / winStep) * winStep;
-    for (let wx = startWin - winStep; wx < camX * 0.12 + viewW + winStep; wx += winStep) {
-      const sx = wx - camX * 0.12;
-      // luce
-      const beam = ctx.createLinearGradient(0, 55, 0, 600);
-      beam.addColorStop(0, t.light);
-      beam.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = beam;
-      ctx.beginPath();
-      ctx.moveTo(sx + 60, 55);
-      ctx.lineTo(sx + 220, 55);
-      ctx.lineTo(sx + 400, 600);
-      ctx.lineTo(sx + 170, 600);
-      ctx.closePath();
-      ctx.fill();
-      // vetro
-      const glass = ctx.createLinearGradient(0, 55, 0, 265);
-      glass.addColorStop(0, lvl.isChristmas ? 'rgba(30,41,90,0.85)' : 'rgba(255,244,214,0.26)');
-      glass.addColorStop(1, lvl.isChristmas ? 'rgba(15,23,42,0.85)' : 'rgba(255,244,214,0.08)');
-      ctx.fillStyle = glass;
-      ctx.fillRect(sx + 60, 55, 160, 210);
-      // stelle fuori dalla finestra (Natale)
-      if (lvl.isChristmas) {
-        ctx.fillStyle = 'rgba(255,255,255,0.8)';
-        for (let i = 0; i < 7; i++) {
-          ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(time * 1.5 + i * 2 + wx));
-          ctx.fillRect(sx + 72 + ((i * 47) % 136), 68 + ((i * 29) % 90), 2, 2);
-        }
-        ctx.globalAlpha = 1;
-      }
-      // telaio
-      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
-      ctx.lineWidth = 7;
-      ctx.strokeRect(sx + 60, 55, 160, 210);
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(sx + 140, 55); ctx.lineTo(sx + 140, 265);
-      ctx.moveTo(sx + 60, 160); ctx.lineTo(sx + 220, 160);
-      ctx.stroke();
-      // davanzale
-      ctx.fillStyle = 'rgba(255,255,255,0.16)';
-      ctx.fillRect(sx + 48, 265, 184, 9);
-    }
-
-    // 2. Mobili in silhouette (parallasse medio) con bordo luce
-    for (let mx = 0, i = 0; mx < lvl.length * 0.4; mx += 320, i++) {
-      const sx = mx - camX * 0.35;
-      if (sx < -260 || sx > viewW + 260) continue;
-      ctx.fillStyle = 'rgba(0,0,0,0.2)';
-      ctx.beginPath();
-      ctx.roundRect(sx, 260, 170, 340, [10, 10, 0, 0]);
-      ctx.roundRect(sx + 200, 340, 100, 260, [8, 8, 0, 0]);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.05)';
-      ctx.fillRect(sx, 260, 170, 3);
-      ctx.fillRect(sx + 200, 340, 100, 3);
-    }
+    // Scenografia specifica del mondo (finestre, mobili, oggetti di scena)
+    drawBackdrop(ctx, lvl, camX, viewW, time);
 
     // Pulviscolo che fluttua nella luce
     ctx.fillStyle = 'rgba(255,248,220,0.55)';
@@ -179,6 +124,8 @@ export class Renderer {
     // 3. Piano di gioco
     ctx.save();
     ctx.translate(-camX, 0);
+
+    drawZonesBack(ctx, state, camX, viewW, time);
 
     for (const plat of state.platforms) {
       if (plat.broken) continue;
@@ -247,6 +194,66 @@ export class Renderer {
         ctx.beginPath();
         ctx.roundRect(plat.x + sh - 30, py + 3, 22, 4, 2);
         ctx.fill();
+      } else if (plat.type === 'moving') {
+        if (plat.style === 'lift') {
+          // funi fino al soffitto + carrucole
+          ctx.strokeStyle = 'rgba(212,212,216,0.6)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(plat.x + 10, py); ctx.lineTo(plat.x + 10, -10);
+          ctx.moveTo(plat.x + plat.w - 10, py); ctx.lineTo(plat.x + plat.w - 10, -10);
+          ctx.stroke();
+          const lg = ctx.createLinearGradient(0, py, 0, py + plat.h);
+          lg.addColorStop(0, '#71717a');
+          lg.addColorStop(1, '#3f3f46');
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.roundRect(plat.x, py, plat.w, plat.h, 5);
+          ctx.fill();
+          ctx.save();
+          ctx.beginPath(); ctx.rect(plat.x, py + 6, plat.w, 10); ctx.clip();
+          for (let sx = plat.x - 20; sx < plat.x + plat.w + 20; sx += 22) {
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath(); ctx.moveTo(sx, py + 16); ctx.lineTo(sx + 11, py + 16); ctx.lineTo(sx + 19, py + 6); ctx.lineTo(sx + 8, py + 6); ctx.closePath(); ctx.fill();
+          }
+          ctx.restore();
+          ctx.fillStyle = 'rgba(255,255,255,0.4)';
+          ctx.fillRect(plat.x + 3, py, plat.w - 6, 2.5);
+        } else {
+          // vagoncino di un trenino giocattolo
+          const base = plat.color || '#ef4444';
+          const dir = (plat.dx || 1) >= 0 ? 1 : -1;
+          const bg = ctx.createLinearGradient(0, py, 0, py + plat.h);
+          bg.addColorStop(0, shade(base, 0.3));
+          bg.addColorStop(1, shade(base, -0.25));
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.roundRect(plat.x, py, plat.w, plat.h - 4, 7);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.4)';
+          ctx.fillRect(plat.x + 4, py + 1, plat.w - 8, 3);
+          ctx.fillStyle = 'rgba(255,255,255,0.8)';
+          for (let wx = plat.x + 14; wx < plat.x + plat.w - 18; wx += 26) {
+            ctx.beginPath(); ctx.roundRect(wx, py + 8, 14, 7, 2); ctx.fill();
+          }
+          for (const wxp of [plat.x + 20, plat.x + plat.w - 20]) {
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath(); ctx.arc(wxp, py + plat.h - 2, 8, 0, TAU); ctx.fill();
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2;
+            const a = time * 9 * dir;
+            ctx.beginPath();
+            ctx.moveTo(wxp - Math.cos(a) * 5, py + plat.h - 2 - Math.sin(a) * 5);
+            ctx.lineTo(wxp + Math.cos(a) * 5, py + plat.h - 2 + Math.sin(a) * 5);
+            ctx.stroke();
+          }
+          // fumino
+          if (Math.floor(time * 3) % 2 === 0 || true) {
+            ctx.fillStyle = 'rgba(255,255,255,0.35)';
+            const t = (time * 1.2) % 1;
+            ctx.beginPath(); ctx.arc(plat.x + (dir > 0 ? plat.w - 10 : 10) - dir * t * 14, py - 6 - t * 18, 3 + t * 5, 0, TAU); ctx.fill();
+          }
+        }
       } else if (plat.type === 'conveyor') {
         ctx.fillStyle = '#18181b';
         ctx.beginPath();
@@ -314,6 +321,47 @@ export class Renderer {
         ctx.fillRect(plat.x, py, plat.w, 2.5);
         ctx.restore();
 
+        // texture specifiche del materiale
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(plat.x, py, plat.w, plat.h, big ? [6, 6, 0, 0] : 7);
+        ctx.clip();
+        if (plat.type === 'marble') {
+          ctx.strokeStyle = 'rgba(100,116,139,0.28)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          for (let mx = plat.x + 30; mx < plat.x + plat.w; mx += 110) {
+            ctx.moveTo(mx, py + 10);
+            ctx.bezierCurveTo(mx + 30, py + 40, mx - 30, py + 70, mx + 20, py + plat.h);
+          }
+          ctx.stroke();
+        } else if (plat.type === 'tile') {
+          ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          for (let tx = plat.x + 48; tx < plat.x + plat.w; tx += 48) { ctx.moveTo(tx, py + 10); ctx.lineTo(tx, py + plat.h); }
+          for (let ty = py + 48; ty < py + plat.h; ty += 48) { ctx.moveTo(plat.x, ty); ctx.lineTo(plat.x + plat.w, ty); }
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.22)';
+          ctx.fillRect(plat.x + 6, py + 12, 20, 3);
+        } else if (plat.type === 'metal') {
+          ctx.fillStyle = 'rgba(0,0,0,0.35)';
+          for (let rx = plat.x + 14; rx < plat.x + plat.w; rx += 60) {
+            ctx.beginPath(); ctx.arc(rx, py + 18, 3, 0, TAU); ctx.fill();
+            if (big) { ctx.beginPath(); ctx.arc(rx, py + plat.h - 14, 3, 0, TAU); ctx.fill(); }
+          }
+          ctx.fillStyle = '#facc15';
+          for (let sx = plat.x; sx < plat.x + plat.w; sx += 40) ctx.fillRect(sx, py + 10, 20, 3);
+        } else if (plat.type === 'carpet') {
+          ctx.fillStyle = 'rgba(253,224,71,0.35)';
+          for (let cx2 = plat.x + 16; cx2 < plat.x + plat.w; cx2 += 32) {
+            ctx.beginPath();
+            ctx.moveTo(cx2, py + 16); ctx.lineTo(cx2 + 6, py + 22); ctx.lineTo(cx2, py + 28); ctx.lineTo(cx2 - 6, py + 22);
+            ctx.closePath(); ctx.fill();
+          }
+        }
+        ctx.restore();
+
         if (plat.type === 'gift') {
           ctx.fillStyle = '#fde047';
           ctx.fillRect(plat.x + plat.w / 2 - 7, py, 14, plat.h);
@@ -342,6 +390,8 @@ export class Renderer {
         }
       }
     }
+
+    drawHazards(ctx, state, camX, viewW, time);
 
     // Checkpoint: lampione con bandierina
     const cp = lvl.checkpoint;
@@ -570,6 +620,59 @@ export class Renderer {
           ctx.lineTo(wxp + Math.cos(a) * 5, e.y + e.h - 4 + Math.sin(a) * 5);
           ctx.stroke();
         }
+      } else if (e.type === 'fish') {
+        const cx = e.x + e.w / 2;
+        const cy = e.y + e.h / 2 + Math.sin(time * 3 + e.x * 0.02) * 4;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(dir, 1);
+        const wag = Math.sin(time * 12 + e.x * 0.05) * 5;
+        ctx.fillStyle = '#ea580c';
+        ctx.beginPath();
+        ctx.moveTo(-16, 0); ctx.lineTo(-30, -11 + wag); ctx.lineTo(-30, 11 + wag); ctx.closePath();
+        ctx.fill();
+        const fg = ctx.createLinearGradient(0, -13, 0, 13);
+        fg.addColorStop(0, '#fb923c');
+        fg.addColorStop(1, '#f97316');
+        ctx.fillStyle = fg;
+        ctx.beginPath(); ctx.ellipse(0, 0, 21, 13, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.8)';
+        ctx.fillRect(-4, -12, 5, 24);
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(10, -3, 5, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(11.5, -3, 2.4, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(4, -10); ctx.lineTo(15, -6); ctx.stroke();
+        ctx.restore();
+      } else if (e.type === 'spark') {
+        const cx = e.x + e.w / 2;
+        const cy = e.y + e.h / 2 + Math.sin(time * 5 + e.x * 0.03) * 3;
+        const gl = ctx.createRadialGradient(cx, cy, 2, cx, cy, 34);
+        gl.addColorStop(0, 'rgba(254,240,138,0.8)');
+        gl.addColorStop(1, 'rgba(250,204,21,0)');
+        ctx.fillStyle = gl;
+        ctx.beginPath(); ctx.arc(cx, cy, 34, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2.4;
+        ctx.lineJoin = 'round';
+        for (let n = 0; n < 5; n++) {
+          const a = time * 6 + (n * TAU) / 5;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          let rx = cx, ry = cy;
+          for (let s = 1; s <= 3; s++) {
+            rx = cx + Math.cos(a + (Math.random() - 0.5) * 0.6) * s * 8;
+            ry = cy + Math.sin(a + (Math.random() - 0.5) * 0.6) * s * 8;
+            ctx.lineTo(rx, ry);
+          }
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(cx, cy, 8, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(cx - 3, cy - 1, 1.6, 0, TAU); ctx.arc(cx + 3, cy - 1, 1.6, 0, TAU); ctx.fill();
       } else {
         const snow = e.type === 'snowball';
         const cx = e.x + e.w / 2;
@@ -753,6 +856,9 @@ export class Renderer {
       ctx.restore();
     }
 
+    // Acqua e vento davanti a robot e nemici
+    drawZonesFront(ctx, state, camX, viewW, time);
+
     // Particelle
     for (const pt of state.particles) {
       const k = 1 - pt.life / pt.max;
@@ -930,6 +1036,14 @@ export class Renderer {
       ctx.font = '600 15px system-ui, sans-serif';
       ctx.fillStyle = accent;
       ctx.fillText(`Obiettivo: ${lvl.theme.goalName}`, viewW / 2, 192 - slide);
+      if (lvl.hint) {
+        ctx.font = '700 17px system-ui, sans-serif';
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'rgba(15,23,42,0.8)';
+        ctx.strokeText(lvl.trait + '  ' + lvl.hint, viewW / 2, 232 - slide);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(lvl.trait + '  ' + lvl.hint, viewW / 2, 232 - slide);
+      }
       ctx.textAlign = 'left';
       ctx.globalAlpha = 1;
     }

@@ -71,6 +71,7 @@ function renderMap() {
       <div class="world-num">${w.num}</div>
       <div class="world-name">${w.name}</div>
       <div class="world-desc">${w.desc}</div>
+      <div class="world-trait">${w.trait || ''}</div>
       <div class="world-progress">
         <span class="world-status">${prog.cleared ? '✓ Completato' : '▶ Gioca'}</span>
         <span class="pips" title="Batterie dorate: ${prog.batteries}/3">${pips}</span>
@@ -104,10 +105,12 @@ function startLevel(idx) {
       coyote: 0, jumpBuffer: 0, invuln: 0, squash: 0,
       hasSpring: false, onSlippery: false, conveyorDir: 0
     },
-    platforms: lvl.platforms.map((p) => ({ ...p, bounceAnim: 0, broken: false })),
+    clock: 0,
+    platforms: lvl.platforms.map((p) => ({ ...p, ox: p.x, oy: p.y, bounceAnim: 0, broken: false })),
     enemies: lvl.enemies.map((e) => ({
-      ...e, w: (e.type === 'car' || e.type === 'train') ? 54 : 32,
-      h: (e.type === 'car' || e.type === 'train') ? 30 : 30,
+      ...e,
+      w: (e.type === 'car' || e.type === 'train') ? 54 : e.type === 'fish' ? 44 : 32,
+      h: e.type === 'fish' ? 26 : 30,
       vx: e.speed, alive: true
     })),
     buttons: lvl.buttons.map((b) => ({ ...b, collected: false })),
@@ -277,6 +280,11 @@ function loop(now) {
     renderer.draw(state, now / 1000);
   }
   requestAnimationFrame(loop);
+}
+
+// Strumenti di debug: apri la pagina con ?debug per teletrasportarti tra i livelli
+if (location.search.includes('debug')) {
+  window.__g = { get state() { return state; }, startLevel, input };
 }
 
 renderMap();
