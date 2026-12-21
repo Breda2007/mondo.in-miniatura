@@ -1,3 +1,5 @@
+import { burst, dust, confetti, floatText } from './fx.js';
+
 export const GRAVITY = 1580;
 export const MAX_FALL = 780;
 export const MOVE_SPEED = 290;
@@ -54,6 +56,7 @@ export function stepPhysics(state, input, dt, sound, onWin, onGameOver) {
     p.coyote = 0;
     p.jumpBuffer = 0;
     p.squash = 0.28;
+    dust(state, p.x + p.w / 2, p.y + p.h);
     sound.jump(p.hasSpring);
   }
 
@@ -101,9 +104,10 @@ export function stepPhysics(state, input, dt, sound, onWin, onGameOver) {
           p.grounded = false;
           p.squash = 0.35;
           plat.bounceAnim = 1;
+          burst(state, p.x + p.w / 2, plat.y, plat.isBell ? ['#fde047', '#fff'] : ['#fda4af', '#fff'], 10, { speed: 170, up: 120, r: 3, life: 0.5, angle: -Math.PI / 2, spread: 2.2 });
           sound.bounce(!!plat.isBell);
         } else {
-          if (p.vy > 220) p.squash = -0.22;
+          if (p.vy > 220) { p.squash = -0.22; dust(state, p.x + p.w / 2, plat.y); }
           p.vy = 0;
           p.grounded = true;
           p.coyote = 0.12;
@@ -151,6 +155,8 @@ export function stepPhysics(state, input, dt, sound, onWin, onGameOver) {
     if (!b.collected && aabb(p, { x: b.x - 12, y: b.y - 12, w: 24, h: 24 })) {
       b.collected = true;
       state.scoreButtons++;
+      burst(state, b.x, b.y, ['#f472b6', '#fbcfe8', '#fff'], 8, { speed: 150, r: 2.6, life: 0.45, g: 200 });
+      floatText(state, b.x, b.y - 14, '+1', '#f9a8d4');
       sound.button();
     }
   }
@@ -160,6 +166,8 @@ export function stepPhysics(state, input, dt, sound, onWin, onGameOver) {
     if (!bat.collected && aabb(p, { x: bat.x - 14, y: bat.y - 18, w: 28, h: 36 })) {
       bat.collected = true;
       state.scoreBatteries++;
+      burst(state, bat.x, bat.y, ['#facc15', '#fde047', '#fff'], 22, { speed: 260, r: 3.4, life: 0.8, g: 260, shape: 'star' });
+      floatText(state, bat.x, bat.y - 20, `🔋 ${state.scoreBatteries}/3`, '#fde047');
       sound.battery();
     }
   }
@@ -169,6 +177,8 @@ export function stepPhysics(state, input, dt, sound, onWin, onGameOver) {
     if (!pw.collected && aabb(p, { x: pw.x - 14, y: pw.y - 16, w: 28, h: 32 })) {
       pw.collected = true;
       p.hasSpring = true;
+      burst(state, pw.x, pw.y, ['#38bdf8', '#bae6fd', '#fff'], 18, { speed: 220, r: 3, life: 0.7, g: 120 });
+      floatText(state, pw.x, pw.y - 20, 'Super Molla!', '#7dd3fc');
       sound.battery();
     }
   }
@@ -179,6 +189,8 @@ export function stepPhysics(state, input, dt, sound, onWin, onGameOver) {
     if (Math.abs(p.x - cp.x) < 42 && Math.abs(p.y - cp.y) < 70) {
       state.checkpointReached = true;
       state.respawnPos = { x: cp.x, y: cp.y - 30 };
+      confetti(state, cp.x, cp.y - 48, 26);
+      floatText(state, cp.x, cp.y - 80, 'Checkpoint!', '#fde047');
       sound.checkpoint();
     }
   }
@@ -196,6 +208,8 @@ export function stepPhysics(state, input, dt, sound, onWin, onGameOver) {
         e.alive = false;
         p.vy = -420;
         p.squash = 0.25;
+        burst(state, e.x + e.w / 2, e.y + e.h / 2, ['#e2e8f0', '#94a3b8', '#fff'], 14, { speed: 220, up: 80, r: 3.4, life: 0.5 });
+        floatText(state, e.x + e.w / 2, e.y - 6, 'Splat!', '#e2e8f0');
         sound.stomp();
       } else if (p.invuln <= 0) {
         damagePlayer(state, sound, onGameOver, false);
@@ -206,6 +220,7 @@ export function stepPhysics(state, input, dt, sound, onWin, onGameOver) {
   // Goal
   const g = lvl.goal;
   if (aabb(p, { x: g.x - 24, y: g.y - 60, w: 72, h: 120 })) {
+    confetti(state, g.x + 14, g.y - 20, 70);
     sound.win(!!lvl.isChristmas);
     onWin();
   }
@@ -213,6 +228,8 @@ export function stepPhysics(state, input, dt, sound, onWin, onGameOver) {
 
 function damagePlayer(state, sound, onGameOver, fellInPit) {
   const p = state.player;
+  state.shake = 0.45;
+  burst(state, p.x + p.w / 2, Math.min(p.y + p.h / 2, 580), ['#f87171', '#fbbf24', '#fff'], 16, { speed: 260, up: 120, r: 3.4, life: 0.6 });
   if (!fellInPit && p.hasSpring) {
     p.hasSpring = false;
     p.invuln = 1.6;

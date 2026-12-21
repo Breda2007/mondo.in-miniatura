@@ -2,6 +2,7 @@ import { WORLDS } from './levels.js';
 import { SoundFX } from './audio.js';
 import { stepPhysics } from './physics.js';
 import { Renderer } from './renderer.js';
+import { updateFx } from './fx.js';
 
 const canvas = document.getElementById('gameCanvas');
 const renderer = new Renderer(canvas);
@@ -58,7 +59,12 @@ function renderMap() {
   WORLDS.forEach((w, idx) => {
     const prog = saveData[w.id] || { cleared: false, batteries: 0 };
     const card = document.createElement('button');
-    card.className = `world-card ${w.isChristmas ? 'christmas' : ''}`;
+    card.className = `world-card ${w.isChristmas ? 'christmas' : ''} ${prog.cleared ? 'cleared' : ''}`;
+    card.style.setProperty('--accent', w.theme.accent || '#38bdf8');
+    card.style.setProperty('--sky-a', w.theme.skyTop);
+    card.style.setProperty('--sky-b', w.theme.skyBot);
+    card.style.setProperty('--i', idx);
+    const pips = [0, 1, 2].map((i) => `<i class="${i < prog.batteries ? 'on' : ''}"></i>`).join('');
     card.innerHTML = `
       ${w.badge ? `<span class="world-badge">${w.badge}</span>` : ''}
       <div class="world-icon">${w.icon}</div>
@@ -66,8 +72,8 @@ function renderMap() {
       <div class="world-name">${w.name}</div>
       <div class="world-desc">${w.desc}</div>
       <div class="world-progress">
-        <span>${prog.cleared ? '✅ Completato' : '▶ Gioca'}</span>
-        <span>🔋 ${prog.batteries}/3</span>
+        <span class="world-status">${prog.cleared ? '✓ Completato' : '▶ Gioca'}</span>
+        <span class="pips" title="Batterie dorate: ${prog.batteries}/3">${pips}</span>
       </div>
     `;
     card.onclick = () => startLevel(idx);
@@ -88,6 +94,10 @@ function startLevel(idx) {
     respawnPos: { ...lvl.spawn },
     cameraX: 0,
     ripples: [],
+    particles: [],
+    floaters: [],
+    shake: 0,
+    time: 0,
     player: {
       x: lvl.spawn.x, y: lvl.spawn.y, w: 32, h: 42,
       vx: 0, vy: 0, facing: 1, grounded: false,
@@ -200,7 +210,9 @@ window.addEventListener('keydown', (e) => {
     if (!input.jumpHeld) input.jumpPressed = true;
     input.jumpHeld = true;
   }
-  if (e.code === 'Escape' && mode === 'playing') showModal('paused');
+  if ((e.code === 'Escape' || e.code === 'KeyP') && mode === 'playing') showModal('paused');
+  else if ((e.code === 'Escape' || e.code === 'KeyP') && mode === 'paused') btnPrimary.onclick();
+  if (e.code === 'KeyM') btnAudio.click();
 });
 window.addEventListener('keyup', (e) => {
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
@@ -241,23 +253,27 @@ function loop(now) {
   const dt = Math.min(0.033, (now - lastTime) / 1000);
   lastTime = now;
 
-  if (mode === 'playing' && state) {
-    pollGamepad();
-    stepPhysics(state, input, dt, sound, () => showModal('win'), () => showModal('gameover'));
+  if (state && (mode === 'playing' || mode === 'paused' || mode === 'win' || mode === 'gameover')) {
+    if (mode === 'playing') {
+      state.time += dt;
+      pollGamepad();
+      stepPhysics(state, input, dt, sound, () => showModal('win'), () => showModal('gameover'));
 
-    // Smooth camera follow
-    const scale = canvas.height / 600;
-    const viewW = canvas.width / scale;
-    const targetCam = state.player.x - viewW * 0.34;
-    state.cameraX += (targetCam - state.cameraX) * Math.min(1, 8 * dt);
+      // Camera fluida con look-ahead nella direzione di corsa
+      const scale = canvas.height / 600;
+      const viewW = canvas.width / scale;
+      const look = Math.max(-60, Math.min(90, state.player.vx * 0.25));
+      const targetCam = state.player.x - viewW * 0.34 + look;
+      state.cameraX += (targetCam - state.cameraX) * Math.min(1, 6 * dt);
 
-    // Update ripples
-    for (const r of state.ripples) {
-      r.radius += 220 * dt;
-      r.alpha -= 2.2 * dt;
+      for (const r of state.ripples) {
+        r.radius += 220 * dt;
+        r.alpha -= 2.2 * dt;
+      }
+      state.ripples = state.ripples.filter((r) => r.alpha > 0);
     }
-    state.ripples = state.ripples.filter((r) => r.alpha > 0);
-
+    // gli effetti continuano anche sotto i menu (coriandoli della vittoria!)
+    updateFx(state, dt);
     renderer.draw(state, now / 1000);
   }
   requestAnimationFrame(loop);
