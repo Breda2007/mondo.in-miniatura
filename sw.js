@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mondo-miniatura-v1';
+const CACHE_NAME = 'mondo-miniatura-v2';
 
 const ASSETS_TO_CACHE = [
   './',
@@ -9,6 +9,7 @@ const ASSETS_TO_CACHE = [
   './js/physics.js',
   './js/renderer.js',
   './js/audio.js',
+  './js/fx.js',
   './js/levels.js',
   './icons/icon-192.png',
   './icons/icon-512.png'
