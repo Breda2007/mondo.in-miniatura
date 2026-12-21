@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Mondo in Miniatura — Edizione Natale</title>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#1a1423">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MiniMondo">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Touch Arrows (visibili in modalità Classica + Tap su touch/mobile) -->
+  <div id="touchControls" class="hidden">
+    <button id="btnLeft" class="touch-arrow" aria-label="Sinistra">◀</button>
+    <button id="btnRight" class="touch-arrow" aria-label="Destra">▶</button>
+  </div>
+
+  <!-- Top HUD Controls -->
+  <div id="hudActions" class="hidden">
+    <button id="btnMode" class="hud-btn" title="Cambia modalità controllo">🎮 Classica + Tap</button>
+    <button id="btnAudio" class="hud-btn" title="Audio">🔊</button>
+    <button id="btnPause" class="hud-btn" title="Pausa">⏸</button>
+  </div>
+
+  <!-- World Select Map Overlay -->
+  <div id="mapOverlay" class="overlay">
+    <div class="map-panel">
+      <div class="map-header">
+        <h1>🤖 MONDO IN MINIATURA</h1>
+        <p class="subtitle">Tocca ovunque sullo schermo per saltare • 5 Mondi da esplorare</p>
+      </div>
+      <div id="worldsGrid" class="worlds-grid"></div>
+      <div class="map-footer">
+        <div class="mode-switch">
+          <span>Controllo:</span>
+          <button id="mapModeClassic" class="chip active">Classica + Tap</button>
+          <button id="mapModeAuto" class="chip">Corsa Auto (1 mano)</button>
+        </div>
+        <div class="hint">Tastiera: Frecce/WASD + Spazio • Gamepad supportato • Installabile come App</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause / Win / GameOver Overlay -->
+  <div id="modalOverlay" class="overlay hidden">
+    <div class="modal-card">
+      <h2 id="modalTitle">Pausa</h2>
+      <p id="modalDesc"></p>
+      <div id="modalStats" class="modal-stats"></div>
+      <div class="modal-buttons">
+        <button id="btnPrimary" class="btn primary">Riprendi</button>
+        <button id="btnRestart" class="btn secondary">Ricomincia</button>
+        <button id="btnToMap" class="btn ghost">Mappa Mondi</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
