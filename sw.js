@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mondo-miniatura-v2';
+﻿const CACHE_NAME = 'mondo-miniatura-v4';
 
 const ASSETS_TO_CACHE = [
   './',
@@ -10,7 +10,13 @@ const ASSETS_TO_CACHE = [
   './js/renderer.js',
   './js/audio.js',
   './js/fx.js',
+  './js/scenery.js',
   './js/levels.js',
+  './css/candy.css',
+  './js/candy/data.js',
+  './js/candy/store.js',
+  './js/candy/render.js',
+  './js/candy/game.js',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
@@ -43,3 +49,5 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
+

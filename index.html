@@ -11,6 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="MiniMondo">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="stylesheet" href="./css/style.css">
+  <link rel="stylesheet" href="./css/candy.css">
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
@@ -35,6 +36,11 @@
         <h1><span class="logo">🤖</span> MONDO IN MINIATURA</h1>
         <p class="subtitle">Tocca ovunque sullo schermo per saltare • 5 Mondi da esplorare • Trova le 🔋 dorate</p>
       </div>
+      <button id="btnCandy" class="arcade-card" type="button">
+        <span class="arcade-emoji">🍬</span>
+        <span class="arcade-text"><b>Candy-Man</b><small>Secondo gioco • labirinto goloso, 5 mondi + modalità infinita</small></span>
+        <span class="arcade-go">GIOCA ▶</span>
+      </button>
       <div id="worldsGrid" class="worlds-grid"></div>
       <div class="map-footer">
         <div class="mode-switch">
@@ -60,6 +66,9 @@
       </div>
     </div>
   </div>
+
+  <!-- Secondo gioco: Candy-Man (montato da js/candy/game.js) -->
+  <div id="candyRoot" class="hidden"></div>
 
   <script type="module" src="./js/main.js"></script>
   <script>
