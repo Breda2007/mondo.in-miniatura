@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prismi &amp; Luce</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--glass:rgba(13,20,36,.8);--line:rgba(148,163,184,.2);--text:#f1f5f9;--muted:#94a3b8;--gold:#fde047}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#050811;color:var(--text);font-family:Inter,system-ui,sans-serif}
+#app{height:100vh;height:100dvh;display:flex;flex-direction:column;align-items:center;background:radial-gradient(ellipse 80% 55% at 50% 45%,rgba(30,64,130,.25),rgba(11,18,34,.65) 55%,#050811)}
+header{width:calc(100% - 16px);max-width:980px;margin:8px;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--glass);border:1px solid var(--line);border-radius:16px}
+.title{font:700 15px 'Space Grotesk',sans-serif}.title small{color:#38bdf8;font-size:13px;margin-right:6px}
+.stat{font-size:12px;color:var(--muted);padding:4px 10px;border-radius:99px;border:1px solid var(--line);white-space:nowrap;margin-left:6px}
+.stat b{color:var(--text)}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+button{font:600 13px Inter,sans-serif;color:var(--text);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;min-height:36px;padding:0 11px;cursor:pointer}
+button:hover{border-color:#38bdf8}button:active{transform:scale(.95)}button:disabled{opacity:.35;cursor:default}
+#tip{min-height:34px;padding:0 14px;font-size:12.5px;color:#bae6fd;text-align:center;display:flex;align-items:center}
+main{flex:1;width:100%;min-height:0}
+canvas{display:block;width:100%;height:100%;touch-action:manipulation;cursor:pointer}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(4,7,14,.78);backdrop-filter:blur(10px);z-index:5}
+.overlay[hidden]{display:none}
+.card{width:100%;max-width:480px;max-height:92dvh;overflow:auto;text-align:center;padding:22px;border-radius:22px;border:1px solid rgba(56,189,248,.35);background:linear-gradient(#10182c,#080d18);animation:pop .3s cubic-bezier(.22,1,.36,1)}
+@keyframes pop{from{transform:scale(.9);opacity:0}}
+h2{font:700 23px 'Space Grotesk',sans-serif;margin:0 0 8px}p{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+.stars{font-size:42px;color:var(--gold);margin-bottom:10px}
+.stars span{display:inline-block;margin:0 4px;animation:star .5s cubic-bezier(.3,1.8,.5,1) both}
+@keyframes star{from{transform:scale(0) rotate(-120deg)}}
+.primary{width:100%;border:0;min-height:46px;background:linear-gradient(135deg,#38bdf8,#2563eb);margin-bottom:8px}
+.wide{width:100%}
+h3{font:700 13px 'Space Grotesk',sans-serif;text-align:left;margin:14px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(9,1fr);gap:7px}
+.tile{padding:6px 0;line-height:1.5}.tile em{display:block;font-style:normal;font-size:10px;color:var(--gold)}.tile.cur{border-color:#38bdf8;background:rgba(56,189,248,.18)}
+@media(max-width:560px){.grid{grid-template-columns:repeat(5,1fr)}header>div:first-child{width:100%;text-align:center}.title{display:block;margin-bottom:6px}button span{display:none}header{justify-content:center}}
+@media(prefers-reduced-motion:reduce){.card,.stars span{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <div><span class="title"><small id="num"></small><span id="name"></span></span><span class="stat">Mosse <b id="moves">0</b> / <b id="par"></b></span><span class="stat">Cristalli <b id="lit"></b></span></div>
+  <div class="btns">
+    <button id="bHome" title="Altri giochi">⬅ <span>Giochi</span></button>
+    <button id="bMap" title="Livelli">🗺️ <span>Livelli</span></button>
+    <button id="bUndo" title="Annulla (Z)">↶ <span>Annulla</span></button>
+    <button id="bHint" title="Aiuto">💡 <span>Aiuto</span></button>
+    <button id="bReset" title="Ricomincia">↻</button>
+    <button id="bSym" title="Lettere dei colori">Aa</button>
+    <button id="bAudio" title="Audio">🔊</button>
+  </div>
+</header>
+<div id="tip"></div>
+<main><canvas id="cv"></canvas></main>
+</div>
+<div class="overlay" id="win" hidden><div class="card">
+  <h2 id="wTitle"></h2><div class="stars" id="wStars"></div><p id="wText"></p>
+  <button class="primary" id="bNext">Prossimo livello ➔</button><button class="wide" id="bWinMap">Mappa livelli</button>
+</div></div>
+<div class="overlay" id="map" hidden><div class="card">
+  <h2>Prismi &amp; Luce</h2><p>45 livelli in 5 capitoli, sempre più difficili</p><div id="tiers"></div><p style="margin-top:14px"></p><button class="wide" id="bClose">Chiudi</button>
+</div></div>
+<script>
+(()=>{'use strict';
+const DR=[-1,0,1,0],DC=[0,1,0,-1],REFLECT=[[1,0,3,2],[3,2,1,0]];
+// e emettitore, m specchio, s divisore, f convertitore, p portale, c cristallo, x ombra, w muro
+function trace(size,items,rotOf){
+  const map=new Map();items.forEach((it,i)=>map.set(it.r*size+it.c,i));
+  const segs=new Map(),rec=items.map(()=>0),at=items.map(()=>0),hit=new Set(),cells=new Set(),seen=new Set(),q=[];
+  items.forEach(it=>{if(it.t==='e')q.push([it.r,it.c,it.d,it.col,0])});
+  const add=(r1,c1,r2,c2,col,d)=>{const k=(r1<r2||(r1===r2&&c1<c2))?r1+','+c1+','+r2+','+c2:r2+','+c2+','+r1+','+c1;
+    const s=segs.get(k);if(s)s.col|=col;else segs.set(k,{k,r1,c1,r2,c2,col,d})};
+  for(let h=0;h<q.length;h++){
+    const [r,c,dir,col,d]=q[h],key=(((r*size+c)*4+dir)*8)+col;
+    if(seen.has(key))continue;seen.add(key);
+    const y=r+DR[dir],x=c+DC[dir];
+    if(y<0||y>=size||x<0||x>=size){add(r,c,r+DR[dir]*.5,c+DC[dir]*.5,col,d);continue}
+    add(r,c,y,x,col,d);cells.add(y*size+x);
+    const i=map.get(y*size+x);
+    if(i===undefined){q.push([y,x,dir,col,d+1]);continue}
+    const it=items[i];hit.add(i);
+    if(it.t==='m')q.push([y,x,REFLECT[rotOf(i)][dir],col,d+1]);
+    else if(it.t==='s'){q.push([y,x,dir,col,d+1]);q.push([y,x,REFLECT[rotOf(i)][dir],col,d+1])}
+    else if(it.t==='f')q.push([y,x,dir,it.col,d+1]);
+    else if(it.t==='p'){const o=items.findIndex((p,j)=>p.t==='p'&&j!==i);hit.add(o);q.push([items[o].r,items[o].c,dir,col,d+1])}
+    else if(it.t==='c'||it.t==='x'){rec[i]|=col;at[i]=Math.max(at[i],d+1)}
+  }
+  return {segs:[...segs.values()],rec,at,hit,cells};
+}
+const isWin=(items,res)=>items.every((it,i)=>it.t==='c'?res.rec[i]===it.col:it.t==='x'?!res.rec[i]:true);
+
+const LEVELS=[{"name":"Scintilla","color":"#4ade80","levels":[{"id":"1-1","name":"Primo Riflesso","size":6,"par":1,"items":[{"t":"e","r":3,"c":5,"d":3,"col":1},{"t":"m","r":3,"c":2,"sol":0,"rot":0},{"t":"m","r":5,"c":2,"sol":1,"rot":0},{"t":"c","r":5,"c":3,"col":1}]},{"id":"1-2","name":"La Curva","size":6,"par":2,"items":[{"t":"e","r":5,"c":0,"d":0,"col":4},{"t":"m","r":0,"c":0,"sol":0,"rot":0},{"t":"m","r":0,"c":2,"sol":1,"rot":0},{"t":"m","r":5,"c":2,"sol":1,"rot":0},{"t":"c","r":5,"c":3,"col":4}]},{"id":"1-3","name":"Angoli","size":6,"par":2,"items":[{"t":"e","r":4,"c":5,"d":3,"col":1},{"t":"m","r":4,"c":2,"sol":0,"rot":0},{"t":"m","r":5,"c":2,"sol":0,"rot":1},{"t":"m","r":5,"c":0,"sol":1,"rot":0},{"t":"c","r":4,"c":0,"col":1},{"t":"m","r":5,"c":5,"rot":1}]},{"id":"1-4","name":"Il Bivio","size":6,"par":2,"items":[{"t":"e","r":0,"c":4,"d":2,"col":4},{"t":"m","r":3,"c":4,"sol":0,"rot":0},{"t":"m","r":3,"c":2,"sol":0,"rot":1},{"t":"s","r":1,"c":4,"sol":1,"rot":1},{"t":"m","r":1,"c":5,"sol":1,"rot":0},{"t":"c","r":4,"c":2,"col":4},{"t":"c","r":3,"c":5,"col":4},{"t":"m","r":1,"c":0,"rot":1}]},{"id":"1-5","name":"Esca di Vetro","size":6,"par":2,"items":[{"t":"e","r":2,"c":5,"d":3,"col":4},{"t":"m","r":2,"c":3,"sol":0,"rot":1},{"t":"s","r":4,"c":3,"sol":1,"rot":0},{"t":"m","r":5,"c":3,"sol":0,"rot":0},{"t":"m","r":4,"c":5,"sol":1,"rot":1},{"t":"c","r":5,"c":5,"col":4},{"t":"c","r":5,"c":2,"col":4},{"t":"m","r":4,"c":1,"rot":0}]},{"id":"1-6","name":"Due Strade","size":6,"par":3,"items":[{"t":"e","r":4,"c":0,"d":1,"col":1},{"t":"s","r":4,"c":2,"sol":0,"rot":1},{"t":"m","r":4,"c":3,"sol":0,"rot":1},{"t":"m","r":0,"c":3,"sol":1,"rot":1},{"t":"m","r":3,"c":2,"sol":0,"rot":1},{"t":"m","r":3,"c":5,"sol":0,"rot":0},{"t":"c","r":0,"c":5,"col":1},{"t":"c","r":0,"c":2,"col":1},{"t":"m","r":4,"c":5,"rot":0}]},{"id":"1-7","name":"Sdoppiamento","size":7,"par":3,"items":[{"t":"e","r":0,"c":4,"d":2,"col":4},{"t":"e","r":6,"c":4,"d":0,"col":2},{"t":"m","r":2,"c":4,"sol":0,"rot":1},{"t":"m","r":3,"c":4,"sol":1,"rot":0},{"t":"m","r":2,"c":3,"sol":0,"rot":0},{"t":"s","r":3,"c":2,"sol":0,"rot":1},{"t":"m","r":5,"c":2,"sol":1,"rot":1},{"t":"c","r":5,"c":3,"col":6},{"t":"c","r":3,"c":0,"col":2},{"t":"m","r":1,"c":2,"rot":1}]},{"id":"1-8","name":"Tre Luci","size":7,"par":3,"items":[{"t":"e","r":6,"c":0,"d":1,"col":1},{"t":"e","r":3,"c":6,"d":3,"col":4},{"t":"s","r":3,"c":3,"sol":1,"rot":1},{"t":"m","r":6,"c":5,"sol":1,"rot":0},{"t":"m","r":6,"c":3,"sol":1,"rot":0},{"t":"s","r":3,"c":5,"sol":0,"rot":1},{"t":"m","r":0,"c":3,"sol":1,"rot":1},{"t":"c","r":0,"c":1,"col":4},{"t":"c","r":3,"c":1,"col":4},{"t":"c","r":6,"c":6,"col":4},{"t":"m","r":0,"c":4,"rot":1}]},{"id":"1-9","name":"Prova del Nove","size":7,"par":3,"items":[{"t":"e","r":4,"c":6,"d":3,"col":4},{"t":"e","r":4,"c":0,"d":1,"col":2},{"t":"m","r":4,"c":2,"sol":0,"rot":1},{"t":"m","r":4,"c":5,"sol":1,"rot":1},{"t":"s","r":4,"c":1,"sol":0,"rot":1},{"t":"m","r":0,"c":1,"sol":1,"rot":0},{"t":"s","r":3,"c":1,"sol":0,"rot":0},{"t":"c","r":3,"c":5,"col":6},{"t":"c","r":0,"c":2,"col":2},{"t":"c","r":0,"c":0,"col":2},{"t":"m","r":6,"c":5,"rot":1}]}]},{"name":"Colori","color":"#38bdf8","levels":[{"id":"2-1","name":"Convertitore","size":7,"par":3,"items":[{"t":"e","r":6,"c":6,"d":3,"col":4},{"t":"e","r":1,"c":6,"d":3,"col":1},{"t":"m","r":6,"c":2,"sol":1,"rot":1},{"t":"m","r":4,"c":2,"sol":0,"rot":1},{"t":"s","r":5,"c":2,"sol":1,"rot":0},{"t":"m","r":1,"c":0,"sol":0,"rot":0},{"t":"s","r":1,"c":4,"sol":0,"rot":1},{"t":"f","r":4,"c":0,"col":1},{"t":"c","r":4,"c":4,"col":5},{"t":"c","r":5,"c":0,"col":5},{"t":"m","r":5,"c":6,"rot":1}]},{"id":"2-2","name":"Tavolozza","size":7,"par":3,"items":[{"t":"e","r":0,"c":6,"d":2,"col":1},{"t":"e","r":6,"c":4,"d":0,"col":2},{"t":"f","r":1,"c":4,"col":4},{"t":"s","r":3,"c":6,"sol":1,"rot":1},{"t":"m","r":1,"c":6,"sol":0,"rot":1},{"t":"m","r":3,"c":4,"sol":0,"rot":1},{"t":"m","r":1,"c":2,"sol":0,"rot":1},{"t":"s","r":5,"c":4,"sol":1,"rot":1},{"t":"c","r":5,"c":2,"col":6},{"t":"c","r":5,"c":6,"col":2},{"t":"m","r":0,"c":2,"rot":1}]},{"id":"2-3","name":"Miscela","size":7,"par":3,"items":[{"t":"e","r":6,"c":3,"d":0,"col":1},{"t":"e","r":6,"c":2,"d":0,"col":2},{"t":"m","r":1,"c":2,"sol":0,"rot":1},{"t":"m","r":5,"c":3,"sol":1,"rot":0},{"t":"s","r":3,"c":2,"sol":1,"rot":1},{"t":"s","r":5,"c":2,"sol":1,"rot":0},{"t":"m","r":3,"c":0,"sol":1,"rot":1},{"t":"c","r":1,"c":0,"col":3},{"t":"c","r":1,"c":5,"col":3},{"t":"m","r":5,"c":5,"rot":0}]},{"id":"2-4","name":"Doppia Tinta","size":7,"par":4,"items":[{"t":"e","r":3,"c":6,"d":3,"col":4},{"t":"e","r":2,"c":0,"d":1,"col":2},{"t":"m","r":2,"c":5,"sol":0,"rot":1},{"t":"m","r":2,"c":1,"sol":0,"rot":0},{"t":"s","r":3,"c":5,"sol":1,"rot":0},{"t":"m","r":3,"c":3,"sol":0,"rot":1},{"t":"f","r":3,"c":4,"col":4},{"t":"m","r":0,"c":1,"sol":0,"rot":1},{"t":"s","r":2,"c":6,"sol":0,"rot":0},{"t":"c","r":0,"c":6,"col":6},{"t":"c","r":6,"c":3,"col":4},{"t":"m","r":6,"c":5,"rot":1},{"t":"m","r":2,"c":3,"rot":1}]},{"id":"2-5","name":"Raggio Dorato","size":7,"par":4,"items":[{"t":"e","r":4,"c":0,"d":1,"col":4},{"t":"e","r":0,"c":1,"d":2,"col":2},{"t":"s","r":2,"c":1,"sol":0,"rot":1},{"t":"m","r":3,"c":1,"sol":1,"rot":0},{"t":"s","r":4,"c":6,"sol":1,"rot":1},{"t":"m","r":3,"c":5,"sol":1,"rot":1},{"t":"m","r":4,"c":5,"sol":1,"rot":0},{"t":"m","r":5,"c":6,"sol":0,"rot":1},{"t":"c","r":5,"c":5,"col":6},{"t":"c","r":2,"c":0,"col":2},{"t":"m","r":3,"c":0,"rot":0},{"t":"m","r":3,"c":6,"rot":1}]},{"id":"2-6","name":"Viola Profondo","size":7,"par":4,"items":[{"t":"e","r":6,"c":2,"d":0,"col":2},{"t":"e","r":5,"c":0,"d":1,"col":4},{"t":"m","r":3,"c":2,"sol":1,"rot":0},{"t":"m","r":3,"c":0,"sol":1,"rot":0},{"t":"s","r":5,"c":3,"sol":0,"rot":0},{"t":"s","r":5,"c":2,"sol":0,"rot":1},{"t":"m","r":5,"c":4,"sol":1,"rot":1},{"t":"m","r":4,"c":3,"sol":0,"rot":1},{"t":"c","r":4,"c":4,"col":6},{"t":"c","r":2,"c":0,"col":6},{"t":"c","r":6,"c":4,"col":6},{"t":"m","r":4,"c":0,"rot":1},{"t":"m","r":0,"c":3,"rot":0}]},{"id":"2-7","name":"Ciano","size":7,"par":4,"items":[{"t":"e","r":0,"c":2,"d":2,"col":2},{"t":"e","r":0,"c":6,"d":2,"col":4},{"t":"e","r":0,"c":4,"d":2,"col":1},{"t":"f","r":2,"c":6,"col":1},{"t":"m","r":4,"c":2,"sol":1,"rot":0},{"t":"m","r":3,"c":6,"sol":0,"rot":1},{"t":"m","r":1,"c":4,"sol":1,"rot":1},{"t":"s","r":1,"c":6,"sol":0,"rot":1},{"t":"m","r":3,"c":5,"sol":0,"rot":0},{"t":"s","r":2,"c":2,"sol":0,"rot":1},{"t":"c","r":1,"c":5,"col":5},{"t":"c","r":4,"c":5,"col":3},{"t":"c","r":2,"c":0,"col":2},{"t":"m","r":4,"c":1,"rot":1},{"t":"m","r":3,"c":1,"rot":1}]},{"id":"2-8","name":"Arcobaleno","size":7,"par":4,"items":[{"t":"e","r":1,"c":6,"d":3,"col":4},{"t":"e","r":4,"c":6,"d":3,"col":2},{"t":"e","r":4,"c":0,"d":1,"col":1},{"t":"m","r":4,"c":3,"sol":1,"rot":0},{"t":"s","r":4,"c":1,"sol":0,"rot":0},{"t":"m","r":6,"c":3,"sol":0,"rot":0},{"t":"m","r":2,"c":1,"sol":1,"rot":1},{"t":"m","r":2,"c":3,"sol":1,"rot":0},{"t":"s","r":3,"c":3,"sol":1,"rot":0},{"t":"m","r":3,"c":1,"sol":0,"rot":1},{"t":"c","r":6,"c":1,"col":1},{"t":"c","r":3,"c":2,"col":3},{"t":"c","r":1,"c":1,"col":6},{"t":"m","r":3,"c":5,"rot":0},{"t":"m","r":6,"c":6,"rot":1}]},{"id":"2-9","name":"Spettro","size":7,"par":5,"items":[{"t":"e","r":6,"c":6,"d":3,"col":4},{"t":"e","r":4,"c":0,"d":1,"col":2},{"t":"e","r":1,"c":6,"d":3,"col":1},{"t":"m","r":6,"c":5,"sol":1,"rot":1},{"t":"m","r":4,"c":1,"sol":0,"rot":1},{"t":"m","r":1,"c":2,"sol":0,"rot":1},{"t":"m","r":5,"c":2,"sol":0,"rot":1},{"t":"m","r":5,"c":1,"sol":0,"rot":0},{"t":"s","r":4,"c":2,"sol":0,"rot":0},{"t":"m","r":4,"c":5,"sol":1,"rot":0},{"t":"s","r":2,"c":2,"sol":0,"rot":1},{"t":"c","r":5,"c":0,"col":5},{"t":"c","r":6,"c":1,"col":5},{"t":"c","r":2,"c":1,"col":3},{"t":"m","r":0,"c":5,"rot":1},{"t":"m","r":2,"c":3,"rot":1}]}]},{"name":"Portali","color":"#fb923c","levels":[{"id":"3-1","name":"La Soglia","size":7,"par":4,"items":[{"t":"e","r":0,"c":3,"d":2,"col":1},{"t":"e","r":6,"c":3,"d":0,"col":4},{"t":"s","r":3,"c":3,"sol":1,"rot":0},{"t":"m","r":3,"c":0,"sol":1,"rot":0},{"t":"m","r":2,"c":3,"sol":1,"rot":0},{"t":"s","r":1,"c":3,"sol":0,"rot":1},{"t":"m","r":2,"c":2,"sol":0,"rot":0},{"t":"p","r":3,"c":1},{"t":"p","r":1,"c":1},{"t":"c","r":1,"c":0,"col":5},{"t":"c","r":5,"c":2,"col":4},{"t":"m","r":3,"c":4,"rot":0},{"t":"m","r":1,"c":6,"rot":1}]},{"id":"3-2","name":"Salto di Luce","size":7,"par":4,"items":[{"t":"e","r":0,"c":3,"d":2,"col":4},{"t":"e","r":3,"c":6,"d":3,"col":2},{"t":"s","r":3,"c":4,"sol":0,"rot":1},{"t":"m","r":3,"c":3,"sol":0,"rot":1},{"t":"p","r":1,"c":3},{"t":"p","r":0,"c":2},{"t":"m","r":3,"c":2,"sol":1,"rot":0},{"t":"m","r":2,"c":3,"sol":0,"rot":1},{"t":"s","r":2,"c":4,"sol":1,"rot":1},{"t":"c","r":4,"c":4,"col":6},{"t":"c","r":5,"c":3,"col":6},{"t":"m","r":6,"c":2,"rot":1},{"t":"m","r":2,"c":1,"rot":1}]},{"id":"3-3","name":"Andata e Ritorno","size":7,"par":4,"items":[{"t":"e","r":5,"c":6,"d":3,"col":2},{"t":"e","r":6,"c":6,"d":0,"col":1},{"t":"m","r":5,"c":4,"sol":0,"rot":1},{"t":"s","r":5,"c":5,"sol":0,"rot":1},{"t":"p","r":6,"c":5},{"t":"p","r":1,"c":6},{"t":"s","r":3,"c":6,"sol":0,"rot":1},{"t":"m","r":4,"c":6,"sol":0,"rot":1},{"t":"m","r":4,"c":4,"sol":0,"rot":0},{"t":"c","r":3,"c":1,"col":2},{"t":"c","r":5,"c":1,"col":2},{"t":"m","r":2,"c":5,"rot":0},{"t":"m","r":2,"c":4,"rot":0}]},{"id":"3-4","name":"Il Varco","size":8,"par":5,"items":[{"t":"e","r":7,"c":4,"d":0,"col":4},{"t":"e","r":7,"c":2,"d":0,"col":1},{"t":"m","r":3,"c":2,"sol":1,"rot":0},{"t":"m","r":3,"c":1,"sol":0,"rot":1},{"t":"s","r":6,"c":2,"sol":1,"rot":0},{"t":"m","r":6,"c":4,"sol":1,"rot":0},{"t":"m","r":6,"c":3,"sol":1,"rot":1},{"t":"s","r":4,"c":1,"sol":0,"rot":1},{"t":"p","r":5,"c":3},{"t":"p","r":6,"c":7},{"t":"c","r":4,"c":0,"col":1},{"t":"c","r":6,"c":0,"col":1},{"t":"c","r":3,"c":7,"col":4},{"t":"m","r":3,"c":4,"rot":0},{"t":"m","r":6,"c":6,"rot":1}]},{"id":"3-5","name":"Scorciatoia","size":8,"par":5,"items":[{"t":"e","r":0,"c":0,"d":1,"col":2},{"t":"e","r":5,"c":7,"d":3,"col":1},{"t":"m","r":0,"c":2,"sol":1,"rot":0},{"t":"m","r":5,"c":0,"sol":0,"rot":1},{"t":"s","r":0,"c":1,"sol":1,"rot":1},{"t":"m","r":6,"c":1,"sol":1,"rot":0},{"t":"m","r":6,"c":2,"sol":0,"rot":1},{"t":"f","r":1,"c":2,"col":4},{"t":"s","r":5,"c":2,"sol":0,"rot":1},{"t":"p","r":5,"c":4},{"t":"p","r":5,"c":6},{"t":"c","r":7,"c":0,"col":1},{"t":"c","r":4,"c":2,"col":4},{"t":"c","r":4,"c":1,"col":3},{"t":"m","r":7,"c":1,"rot":1},{"t":"m","r":7,"c":4,"rot":0}]},{"id":"3-6","name":"Eco","size":8,"par":5,"items":[{"t":"e","r":0,"c":5,"d":2,"col":1},{"t":"e","r":2,"c":7,"d":3,"col":2},{"t":"p","r":2,"c":6},{"t":"p","r":1,"c":2},{"t":"m","r":1,"c":5,"sol":1,"rot":0},{"t":"s","r":1,"c":1,"sol":1,"rot":0},{"t":"m","r":1,"c":6,"sol":1,"rot":1},{"t":"m","r":2,"c":2,"sol":0,"rot":1},{"t":"s","r":0,"c":1,"sol":0,"rot":1},{"t":"m","r":1,"c":0,"sol":1,"rot":0},{"t":"c","r":0,"c":3,"col":2},{"t":"c","r":2,"c":1,"col":1},{"t":"c","r":0,"c":0,"col":2},{"t":"m","r":6,"c":5,"rot":0},{"t":"m","r":5,"c":2,"rot":0}]},{"id":"3-7","name":"Doppio Mondo","size":8,"par":5,"items":[{"t":"e","r":5,"c":7,"d":3,"col":1},{"t":"e","r":0,"c":0,"d":1,"col":2},{"t":"e","r":0,"c":2,"d":2,"col":4},{"t":"m","r":5,"c":2,"sol":0,"rot":1},{"t":"m","r":4,"c":2,"sol":1,"rot":0},{"t":"s","r":5,"c":5,"sol":1,"rot":0},{"t":"m","r":0,"c":1,"sol":1,"rot":1},{"t":"m","r":2,"c":1,"sol":1,"rot":1},{"t":"s","r":5,"c":3,"sol":1,"rot":0},{"t":"p","r":6,"c":2},{"t":"p","r":2,"c":5},{"t":"m","r":5,"c":4,"sol":1,"rot":0},{"t":"s","r":4,"c":5,"sol":0,"rot":0},{"t":"c","r":1,"c":4,"col":1},{"t":"c","r":6,"c":3,"col":7},{"t":"c","r":7,"c":4,"col":5},{"t":"m","r":3,"c":3,"rot":1},{"t":"m","r":3,"c":0,"rot":1}]},{"id":"3-8","name":"Tunnel","size":8,"par":6,"items":[{"t":"e","r":7,"c":0,"d":1,"col":4},{"t":"e","r":3,"c":0,"d":1,"col":2},{"t":"e","r":0,"c":4,"d":2,"col":1},{"t":"m","r":3,"c":1,"sol":1,"rot":1},{"t":"m","r":4,"c":1,"sol":1,"rot":0},{"t":"m","r":7,"c":2,"sol":0,"rot":1},{"t":"s","r":7,"c":1,"sol":0,"rot":1},{"t":"m","r":4,"c":3,"sol":1,"rot":0},{"t":"m","r":3,"c":4,"sol":0,"rot":1},{"t":"s","r":4,"c":2,"sol":1,"rot":1},{"t":"f","r":2,"c":1,"col":2},{"t":"s","r":3,"c":3,"sol":1,"rot":1},{"t":"m","r":5,"c":2,"sol":0,"rot":1},{"t":"p","r":0,"c":3},{"t":"p","r":5,"c":7},{"t":"c","r":5,"c":1,"col":6},{"t":"c","r":5,"c":3,"col":6},{"t":"c","r":3,"c":7,"col":1},{"t":"w","r":3,"c":5},{"t":"m","r":0,"c":2,"rot":1},{"t":"m","r":4,"c":5,"rot":1}]},{"id":"3-9","name":"Singolarità","size":8,"par":6,"items":[{"t":"e","r":0,"c":5,"d":2,"col":4},{"t":"e","r":6,"c":0,"d":1,"col":2},{"t":"e","r":4,"c":0,"d":1,"col":1},{"t":"s","r":3,"c":5,"sol":0,"rot":1},{"t":"m","r":4,"c":5,"sol":0,"rot":1},{"t":"m","r":4,"c":2,"sol":1,"rot":0},{"t":"m","r":3,"c":3,"sol":1,"rot":0},{"t":"m","r":6,"c":1,"sol":1,"rot":1},{"t":"m","r":4,"c":3,"sol":0,"rot":0},{"t":"m","r":5,"c":2,"sol":0,"rot":0},{"t":"s","r":5,"c":1,"sol":0,"rot":1},{"t":"p","r":2,"c":3},{"t":"p","r":7,"c":5},{"t":"s","r":1,"c":5,"sol":0,"rot":1},{"t":"c","r":6,"c":5,"col":4},{"t":"c","r":1,"c":0,"col":4},{"t":"c","r":6,"c":3,"col":5},{"t":"m","r":7,"c":2,"rot":1},{"t":"m","r":7,"c":4,"rot":1}]}]},{"name":"Ombre","color":"#a78bfa","levels":[{"id":"4-1","name":"Non Toccare","size":8,"par":5,"items":[{"t":"e","r":3,"c":0,"d":1,"col":4},{"t":"e","r":7,"c":1,"d":0,"col":2},{"t":"m","r":3,"c":5,"sol":0,"rot":1},{"t":"m","r":1,"c":1,"sol":1,"rot":0},{"t":"s","r":3,"c":3,"sol":1,"rot":1},{"t":"m","r":2,"c":5,"sol":1,"rot":0},{"t":"s","r":3,"c":1,"sol":0,"rot":1},{"t":"m","r":2,"c":4,"sol":0,"rot":0},{"t":"s","r":5,"c":3,"sol":1,"rot":0},{"t":"c","r":6,"c":4,"col":6},{"t":"c","r":1,"c":0,"col":6},{"t":"c","r":6,"c":3,"col":6},{"t":"x","r":5,"c":2},{"t":"m","r":1,"c":5,"rot":1},{"t":"m","r":2,"c":3,"rot":0}]},{"id":"4-2","name":"Penombra","size":8,"par":5,"items":[{"t":"e","r":0,"c":1,"d":2,"col":1},{"t":"e","r":7,"c":5,"d":0,"col":2},{"t":"s","r":5,"c":5,"sol":0,"rot":1},{"t":"m","r":5,"c":1,"sol":1,"rot":0},{"t":"m","r":5,"c":7,"sol":0,"rot":1},{"t":"s","r":5,"c":6,"sol":0,"rot":0},{"t":"m","r":1,"c":6,"sol":1,"rot":0},{"t":"s","r":5,"c":3,"sol":1,"rot":0},{"t":"m","r":3,"c":5,"sol":1,"rot":1},{"t":"c","r":3,"c":0,"col":3},{"t":"c","r":1,"c":5,"col":3},{"t":"c","r":3,"c":7,"col":3},{"t":"x","r":4,"c":3},{"t":"m","r":6,"c":7,"rot":0},{"t":"m","r":7,"c":1,"rot":0}]},{"id":"4-3","name":"Cono d’Ombra","size":8,"par":5,"items":[{"t":"e","r":7,"c":6,"d":0,"col":1},{"t":"e","r":2,"c":7,"d":3,"col":4},{"t":"s","r":3,"c":6,"sol":1,"rot":0},{"t":"m","r":2,"c":6,"sol":0,"rot":1},{"t":"m","r":3,"c":2,"sol":0,"rot":1},{"t":"p","r":4,"c":6},{"t":"p","r":4,"c":2},{"t":"m","r":3,"c":7,"sol":0,"rot":0},{"t":"s","r":5,"c":2,"sol":0,"rot":1},{"t":"s","r":6,"c":2,"sol":0,"rot":0},{"t":"m","r":7,"c":2,"sol":1,"rot":0},{"t":"c","r":7,"c":3,"col":5},{"t":"c","r":5,"c":0,"col":5},{"t":"c","r":6,"c":0,"col":5},{"t":"x","r":6,"c":7},{"t":"m","r":6,"c":5,"rot":0},{"t":"m","r":5,"c":3,"rot":0}]},{"id":"4-4","name":"Eclissi","size":8,"par":6,"items":[{"t":"e","r":7,"c":4,"d":0,"col":4},{"t":"e","r":0,"c":6,"d":2,"col":2},{"t":"e","r":4,"c":7,"d":3,"col":1},{"t":"m","r":4,"c":5,"sol":0,"rot":0},{"t":"m","r":2,"c":4,"sol":1,"rot":0},{"t":"s","r":3,"c":4,"sol":0,"rot":1},{"t":"s","r":6,"c":4,"sol":1,"rot":0},{"t":"m","r":6,"c":6,"sol":0,"rot":0},{"t":"m","r":3,"c":5,"sol":0,"rot":1},{"t":"s","r":6,"c":2,"sol":1,"rot":0},{"t":"m","r":6,"c":5,"sol":0,"rot":1},{"t":"c","r":7,"c":5,"col":2},{"t":"c","r":2,"c":3,"col":5},{"t":"c","r":1,"c":5,"col":5},{"t":"x","r":7,"c":2},{"t":"m","r":4,"c":3,"rot":0},{"t":"m","r":3,"c":0,"rot":0}]},{"id":"4-5","name":"Ombre Gemelle","size":8,"par":6,"items":[{"t":"e","r":1,"c":0,"d":1,"col":1},{"t":"e","r":0,"c":7,"d":3,"col":2},{"t":"e","r":2,"c":0,"d":1,"col":4},{"t":"m","r":0,"c":5,"sol":0,"rot":0},{"t":"s","r":2,"c":4,"sol":1,"rot":1},{"t":"s","r":2,"c":1,"sol":1,"rot":0},{"t":"m","r":2,"c":2,"sol":0,"rot":1},{"t":"s","r":1,"c":5,"sol":0,"rot":1},{"t":"m","r":1,"c":1,"sol":1,"rot":0},{"t":"m","r":2,"c":5,"sol":1,"rot":0},{"t":"m","r":1,"c":4,"sol":0,"rot":1},{"t":"c","r":6,"c":4,"col":2},{"t":"c","r":7,"c":5,"col":2},{"t":"c","r":3,"c":1,"col":5},{"t":"x","r":4,"c":2},{"t":"m","r":1,"c":6,"rot":0},{"t":"m","r":4,"c":6,"rot":0}]},{"id":"4-6","name":"Crepuscolo","size":8,"par":6,"items":[{"t":"e","r":0,"c":6,"d":2,"col":1},{"t":"e","r":7,"c":1,"d":0,"col":2},{"t":"e","r":0,"c":2,"d":2,"col":4},{"t":"m","r":3,"c":6,"sol":0,"rot":1},{"t":"m","r":3,"c":1,"sol":1,"rot":1},{"t":"f","r":4,"c":1,"col":1},{"t":"s","r":1,"c":1,"sol":1,"rot":1},{"t":"p","r":2,"c":1},{"t":"p","r":4,"c":7},{"t":"s","r":5,"c":1,"sol":0,"rot":1},{"t":"m","r":3,"c":0,"sol":0,"rot":1},{"t":"m","r":2,"c":2,"sol":0,"rot":1},{"t":"s","r":1,"c":2,"sol":0,"rot":1},{"t":"m","r":4,"c":5,"sol":0,"rot":1},{"t":"c","r":5,"c":5,"col":6},{"t":"c","r":1,"c":7,"col":1},{"t":"c","r":0,"c":1,"col":4},{"t":"x","r":2,"c":0},{"t":"m","r":2,"c":5,"rot":0},{"t":"m","r":1,"c":3,"rot":0}]},{"id":"4-7","name":"Mezzanotte","size":8,"par":7,"items":[{"t":"e","r":7,"c":0,"d":0,"col":4},{"t":"e","r":3,"c":7,"d":3,"col":2},{"t":"e","r":2,"c":0,"d":1,"col":1},{"t":"s","r":3,"c":3,"sol":1,"rot":1},{"t":"m","r":4,"c":0,"sol":0,"rot":0},{"t":"m","r":3,"c":5,"sol":1,"rot":0},{"t":"m","r":1,"c":5,"sol":1,"rot":0},{"t":"s","r":6,"c":0,"sol":1,"rot":0},{"t":"m","r":2,"c":1,"sol":1,"rot":0},{"t":"s","r":2,"c":5,"sol":1,"rot":1},{"t":"m","r":3,"c":1,"sol":1,"rot":0},{"t":"m","r":1,"c":3,"sol":1,"rot":0},{"t":"m","r":6,"c":3,"sol":1,"rot":0},{"t":"c","r":6,"c":6,"col":1},{"t":"c","r":4,"c":5,"col":5},{"t":"c","r":2,"c":2,"col":2},{"t":"x","r":7,"c":3},{"t":"x","r":1,"c":6},{"t":"m","r":7,"c":1,"rot":1},{"t":"m","r":7,"c":2,"rot":1}]},{"id":"4-8","name":"Buio Pesto","size":8,"par":7,"items":[{"t":"e","r":7,"c":2,"d":0,"col":1},{"t":"e","r":2,"c":0,"d":1,"col":2},{"t":"e","r":7,"c":4,"d":0,"col":4},{"t":"m","r":3,"c":2,"sol":1,"rot":1},{"t":"m","r":2,"c":5,"sol":0,"rot":1},{"t":"m","r":5,"c":2,"sol":0,"rot":1},{"t":"m","r":5,"c":4,"sol":0,"rot":1},{"t":"s","r":2,"c":2,"sol":1,"rot":0},{"t":"m","r":0,"c":5,"sol":0,"rot":0},{"t":"m","r":3,"c":7,"sol":0,"rot":1},{"t":"m","r":3,"c":4,"sol":0,"rot":1},{"t":"s","r":5,"c":5,"sol":1,"rot":0},{"t":"s","r":3,"c":5,"sol":1,"rot":1},{"t":"c","r":5,"c":6,"col":5},{"t":"c","r":7,"c":5,"col":5},{"t":"c","r":1,"c":4,"col":2},{"t":"x","r":5,"c":7},{"t":"x","r":0,"c":1},{"t":"m","r":4,"c":2,"rot":0},{"t":"m","r":4,"c":0,"rot":0}]},{"id":"4-9","name":"Notte Fonda","size":8,"par":7,"items":[{"t":"e","r":7,"c":7,"d":0,"col":4},{"t":"e","r":4,"c":0,"d":1,"col":2},{"t":"e","r":7,"c":2,"d":0,"col":1},{"t":"m","r":1,"c":2,"sol":0,"rot":1},{"t":"m","r":6,"c":7,"sol":0,"rot":1},{"t":"s","r":4,"c":3,"sol":0,"rot":0},{"t":"m","r":4,"c":4,"sol":1,"rot":0},{"t":"m","r":1,"c":3,"sol":1,"rot":1},{"t":"m","r":6,"c":4,"sol":0,"rot":1},{"t":"s","r":5,"c":4,"sol":1,"rot":0},{"t":"s","r":2,"c":2,"sol":1,"rot":1},{"t":"p","r":2,"c":5},{"t":"p","r":6,"c":0},{"t":"m","r":3,"c":3,"sol":1,"rot":0},{"t":"m","r":5,"c":6,"sol":1,"rot":0},{"t":"c","r":3,"c":6,"col":3},{"t":"c","r":2,"c":1,"col":3},{"t":"c","r":6,"c":6,"col":2},{"t":"x","r":7,"c":3},{"t":"m","r":1,"c":1,"rot":0},{"t":"m","r":5,"c":0,"rot":0}]}]},{"name":"Maestro","color":"#fb7185","levels":[{"id":"5-1","name":"Crocevia","size":9,"par":7,"items":[{"t":"e","r":3,"c":0,"d":1,"col":2},{"t":"e","r":2,"c":8,"d":3,"col":4},{"t":"e","r":0,"c":3,"d":2,"col":1},{"t":"m","r":3,"c":3,"sol":0,"rot":0},{"t":"m","r":2,"c":7,"sol":1,"rot":0},{"t":"m","r":2,"c":3,"sol":1,"rot":0},{"t":"m","r":3,"c":2,"sol":1,"rot":0},{"t":"p","r":7,"c":7},{"t":"p","r":0,"c":7},{"t":"s","r":4,"c":2,"sol":1,"rot":0},{"t":"s","r":1,"c":3,"sol":0,"rot":1},{"t":"m","r":6,"c":7,"sol":1,"rot":0},{"t":"s","r":4,"c":3,"sol":0,"rot":0},{"t":"m","r":4,"c":6,"sol":1,"rot":0},{"t":"c","r":6,"c":2,"col":2},{"t":"c","r":3,"c":7,"col":3},{"t":"c","r":6,"c":6,"col":6},{"t":"x","r":1,"c":8},{"t":"m","r":5,"c":3,"rot":0},{"t":"m","r":4,"c":0,"rot":1}]},{"id":"5-2","name":"Alchimia","size":9,"par":7,"items":[{"t":"e","r":4,"c":8,"d":3,"col":4},{"t":"e","r":0,"c":6,"d":2,"col":2},{"t":"e","r":0,"c":2,"d":2,"col":1},{"t":"m","r":7,"c":2,"sol":0,"rot":1},{"t":"m","r":5,"c":6,"sol":1,"rot":0},{"t":"s","r":4,"c":4,"sol":0,"rot":1},{"t":"m","r":6,"c":4,"sol":1,"rot":1},{"t":"s","r":4,"c":7,"sol":1,"rot":0},{"t":"m","r":5,"c":7,"sol":0,"rot":1},{"t":"s","r":4,"c":5,"sol":0,"rot":0},{"t":"m","r":4,"c":1,"sol":0,"rot":1},{"t":"p","r":8,"c":5},{"t":"p","r":7,"c":1},{"t":"f","r":6,"c":2,"col":2},{"t":"m","r":5,"c":5,"sol":1,"rot":0},{"t":"c","r":7,"c":6,"col":6},{"t":"c","r":6,"c":5,"col":6},{"t":"c","r":5,"c":1,"col":6},{"t":"x","r":7,"c":4},{"t":"m","r":0,"c":4,"rot":1},{"t":"m","r":7,"c":7,"rot":0}]},{"id":"5-3","name":"Ingranaggi","size":9,"par":7,"items":[{"t":"e","r":0,"c":6,"d":2,"col":2},{"t":"e","r":8,"c":4,"d":0,"col":4},{"t":"e","r":3,"c":8,"d":3,"col":1},{"t":"m","r":3,"c":2,"sol":0,"rot":1},{"t":"m","r":0,"c":4,"sol":1,"rot":0},{"t":"m","r":5,"c":2,"sol":0,"rot":0},{"t":"s","r":6,"c":6,"sol":0,"rot":1},{"t":"s","r":3,"c":7,"sol":0,"rot":1},{"t":"m","r":7,"c":6,"sol":1,"rot":1},{"t":"m","r":3,"c":4,"sol":1,"rot":0},{"t":"m","r":6,"c":1,"sol":1,"rot":0},{"t":"p","r":6,"c":7},{"t":"p","r":4,"c":6},{"t":"s","r":3,"c":6,"sol":1,"rot":0},{"t":"c","r":7,"c":7,"col":1},{"t":"c","r":1,"c":6,"col":3},{"t":"c","r":5,"c":1,"col":5},{"t":"x","r":0,"c":5},{"t":"m","r":2,"c":7,"rot":1},{"t":"m","r":2,"c":0,"rot":1}]},{"id":"5-4","name":"Labirinto","size":9,"par":8,"items":[{"t":"e","r":4,"c":8,"d":3,"col":1},{"t":"e","r":7,"c":8,"d":3,"col":2},{"t":"e","r":8,"c":3,"d":0,"col":4},{"t":"m","r":7,"c":4,"sol":0,"rot":1},{"t":"m","r":2,"c":3,"sol":1,"rot":0},{"t":"m","r":2,"c":1,"sol":1,"rot":0},{"t":"f","r":3,"c":3,"col":2},{"t":"m","r":4,"c":1,"sol":1,"rot":0},{"t":"m","r":2,"c":0,"sol":1,"rot":0},{"t":"s","r":7,"c":3,"sol":0,"rot":1},{"t":"s","r":4,"c":2,"sol":1,"rot":1},{"t":"m","r":1,"c":2,"sol":0,"rot":1},{"t":"s","r":4,"c":4,"sol":1,"rot":1},{"t":"m","r":7,"c":5,"sol":1,"rot":0},{"t":"p","r":2,"c":5},{"t":"p","r":8,"c":2},{"t":"c","r":1,"c":3,"col":7},{"t":"c","r":3,"c":4,"col":5},{"t":"c","r":1,"c":0,"col":7},{"t":"x","r":2,"c":4},{"t":"m","r":7,"c":1,"rot":1},{"t":"m","r":6,"c":1,"rot":1}]},{"id":"5-5","name":"Costellazione","size":9,"par":8,"items":[{"t":"e","r":0,"c":4,"d":2,"col":4},{"t":"e","r":8,"c":6,"d":0,"col":1},{"t":"e","r":0,"c":0,"d":2,"col":2},{"t":"m","r":3,"c":6,"sol":1,"rot":0},{"t":"m","r":8,"c":4,"sol":0,"rot":1},{"t":"s","r":6,"c":4,"sol":1,"rot":0},{"t":"s","r":1,"c":0,"sol":1,"rot":0},{"t":"m","r":3,"c":4,"sol":1,"rot":0},{"t":"m","r":4,"c":6,"sol":1,"rot":0},{"t":"m","r":4,"c":7,"sol":0,"rot":1},{"t":"s","r":6,"c":6,"sol":0,"rot":1},{"t":"p","r":4,"c":4},{"t":"p","r":2,"c":0},{"t":"m","r":6,"c":7,"sol":1,"rot":1},{"t":"m","r":8,"c":7,"sol":1,"rot":1},{"t":"c","r":1,"c":7,"col":6},{"t":"c","r":4,"c":5,"col":3},{"t":"c","r":8,"c":8,"col":3},{"t":"x","r":8,"c":5},{"t":"m","r":0,"c":6,"rot":0},{"t":"m","r":3,"c":2,"rot":0}]},{"id":"5-6","name":"Aurora","size":9,"par":8,"items":[{"t":"e","r":0,"c":4,"d":2,"col":2},{"t":"e","r":2,"c":0,"d":1,"col":1},{"t":"e","r":5,"c":8,"d":3,"col":4},{"t":"s","r":5,"c":7,"sol":0,"rot":1},{"t":"m","r":5,"c":4,"sol":0,"rot":1},{"t":"m","r":6,"c":7,"sol":0,"rot":0},{"t":"m","r":2,"c":4,"sol":0,"rot":0},{"t":"m","r":6,"c":3,"sol":0,"rot":1},{"t":"m","r":5,"c":6,"sol":1,"rot":0},{"t":"f","r":4,"c":6,"col":2},{"t":"p","r":6,"c":5},{"t":"p","r":5,"c":3},{"t":"s","r":5,"c":1,"sol":0,"rot":1},{"t":"m","r":0,"c":6,"sol":1,"rot":0},{"t":"m","r":2,"c":1,"sol":0,"rot":0},{"t":"m","r":0,"c":5,"sol":1,"rot":0},{"t":"s","r":2,"c":6,"sol":1,"rot":0},{"t":"s","r":5,"c":0,"sol":1,"rot":1},{"t":"c","r":4,"c":0,"col":4},{"t":"c","r":6,"c":1,"col":4},{"t":"c","r":7,"c":3,"col":2},{"t":"c","r":2,"c":2,"col":2},{"t":"x","r":0,"c":7},{"t":"m","r":8,"c":0,"rot":1},{"t":"m","r":8,"c":6,"rot":1}]},{"id":"5-7","name":"Supernova","size":10,"par":9,"items":[{"t":"e","r":9,"c":0,"d":1,"col":1},{"t":"e","r":2,"c":0,"d":1,"col":4},{"t":"e","r":0,"c":9,"d":2,"col":2},{"t":"m","r":2,"c":4,"sol":0,"rot":1},{"t":"m","r":9,"c":9,"sol":0,"rot":1},{"t":"m","r":9,"c":2,"sol":1,"rot":0},{"t":"s","r":6,"c":2,"sol":0,"rot":1},{"t":"p","r":2,"c":2},{"t":"p","r":3,"c":6},{"t":"m","r":6,"c":6,"sol":0,"rot":1},{"t":"m","r":2,"c":6,"sol":0,"rot":0},{"t":"s","r":6,"c":4,"sol":0,"rot":0},{"t":"m","r":0,"c":6,"sol":1,"rot":0},{"t":"m","r":3,"c":9,"sol":1,"rot":1},{"t":"m","r":5,"c":2,"sol":0,"rot":1},{"t":"m","r":2,"c":9,"sol":1,"rot":0},{"t":"s","r":2,"c":1,"sol":1,"rot":1},{"t":"s","r":6,"c":5,"sol":0,"rot":1},{"t":"c","r":9,"c":1,"col":5},{"t":"c","r":0,"c":1,"col":4},{"t":"c","r":4,"c":5,"col":4},{"t":"c","r":1,"c":2,"col":4},{"t":"x","r":5,"c":0},{"t":"m","r":8,"c":4,"rot":0},{"t":"m","r":7,"c":4,"rot":0}]},{"id":"5-8","name":"Sinfonia","size":10,"par":9,"items":[{"t":"e","r":0,"c":0,"d":2,"col":4},{"t":"e","r":6,"c":0,"d":1,"col":2},{"t":"e","r":9,"c":0,"d":0,"col":1},{"t":"p","r":4,"c":0},{"t":"p","r":8,"c":7},{"t":"m","r":6,"c":2,"sol":0,"rot":1},{"t":"s","r":3,"c":0,"sol":0,"rot":1},{"t":"m","r":2,"c":2,"sol":0,"rot":1},{"t":"m","r":7,"c":0,"sol":0,"rot":1},{"t":"m","r":2,"c":3,"sol":1,"rot":0},{"t":"m","r":5,"c":3,"sol":0,"rot":1},{"t":"m","r":7,"c":5,"sol":1,"rot":1},{"t":"m","r":8,"c":5,"sol":1,"rot":1},{"t":"s","r":1,"c":0,"sol":1,"rot":0},{"t":"s","r":7,"c":1,"sol":1,"rot":0},{"t":"s","r":7,"c":4,"sol":0,"rot":1},{"t":"m","r":4,"c":2,"sol":0,"rot":0},{"t":"m","r":1,"c":4,"sol":0,"rot":0},{"t":"f","r":3,"c":2,"col":2},{"t":"c","r":4,"c":4,"col":3},{"t":"c","r":0,"c":4,"col":4},{"t":"c","r":5,"c":0,"col":2},{"t":"c","r":9,"c":7,"col":4},{"t":"x","r":3,"c":1},{"t":"m","r":5,"c":5,"rot":0},{"t":"m","r":0,"c":5,"rot":1}]},{"id":"5-9","name":"Luce Assoluta","size":10,"par":10,"items":[{"t":"e","r":9,"c":8,"d":0,"col":4},{"t":"e","r":5,"c":0,"d":1,"col":2},{"t":"e","r":5,"c":9,"d":3,"col":1},{"t":"m","r":8,"c":8,"sol":1,"rot":0},{"t":"m","r":8,"c":6,"sol":1,"rot":0},{"t":"m","r":5,"c":7,"sol":0,"rot":1},{"t":"m","r":4,"c":6,"sol":1,"rot":0},{"t":"m","r":4,"c":1,"sol":1,"rot":0},{"t":"s","r":5,"c":4,"sol":1,"rot":0},{"t":"m","r":4,"c":2,"sol":1,"rot":1},{"t":"s","r":4,"c":4,"sol":0,"rot":0},{"t":"m","r":7,"c":7,"sol":0,"rot":0},{"t":"m","r":4,"c":3,"sol":1,"rot":0},{"t":"m","r":2,"c":3,"sol":0,"rot":0},{"t":"m","r":4,"c":7,"sol":1,"rot":0},{"t":"s","r":5,"c":2,"sol":0,"rot":1},{"t":"s","r":7,"c":6,"sol":1,"rot":0},{"t":"p","r":7,"c":2},{"t":"p","r":1,"c":6},{"t":"c","r":1,"c":4,"col":5},{"t":"c","r":1,"c":1,"col":2},{"t":"c","r":5,"c":3,"col":2},{"t":"c","r":3,"c":6,"col":5},{"t":"x","r":2,"c":0},{"t":"m","r":9,"c":7,"rot":0},{"t":"m","r":9,"c":6,"rot":0}]}]}];
+const ORDER=LEVELS.flatMap(c=>c.levels);
+const COL={1:'#ff3b5c',2:'#22ff88',4:'#38bdf8',3:'#fde047',5:'#e879f9',6:'#2dd4bf',7:'#ffffff'};
+const NAME={1:'R',2:'V',4:'B',3:'R+V',5:'R+B',6:'V+B',7:'RVB'};
+const TIPS={'1-1':'Tocca uno specchio per girarlo. Porta la luce sul cristallo.','1-2':'Non sempre tutti gli specchi vanno girati.','1-4':'Lo specchio tratteggiato divide il raggio: passa e riflette.','1-8':'Due colori sullo stesso cristallo si sommano.','2-1':'Il rombo è un convertitore: cambia il colore del raggio.','3-1':'Portali: la luce entra in uno ed esce dall’altro nella stessa direzione.','4-1':'Cristalli d’ombra (✕): non devono ricevere luce.'};
+const $=id=>document.getElementById(id),cv=$('cv'),g=cv.getContext('2d');
+const SPEED=22,KEY='prismi_luce_v4';
+let save={stars:{},last:0,sym:false};
+try{save=Object.assign(save,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
+
+let idx=0,lv,items,res,beams=new Map(),arrive=[],litPrev=new Set(),history=[],moves=0,assisted=false,won=false,winAt=0,hint=null,now=0,parts=[],flash=0,cell=60,bx=0,by=0,winTimer=0;
+
+/* audio */
+let ac,master,pad,muted=false;
+function audio(){
+  if(ac){if(ac.state==='suspended')ac.resume();return}
+  const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
+  ac=new A();master=ac.createGain();master.gain.value=muted?0:1;master.connect(ac.destination);
+  const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=300;pad=ac.createGain();pad.gain.value=.025;f.connect(pad);pad.connect(master);
+  [130.81,196,261.9,329.63].forEach(hz=>{const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=hz;o.detune.value=Math.random()*10-5;const v=ac.createGain();v.gain.value=.25;o.connect(v);v.connect(f);o.start()});
+  pad.filter=f;
+}
+function tone(hz,dur,vol=.1,delay=0,type='sine'){
+  if(!ac||muted)return;const t=ac.currentTime+delay,o=ac.createOscillator(),v=ac.createGain();o.type=type;o.frequency.value=hz;
+  v.gain.setValueAtTime(.0001,t);v.gain.linearRampToValueAtTime(vol,t+.01);v.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(v);v.connect(master);o.start(t);o.stop(t+dur+.05);
+}
+const SCALE=[523.25,659.25,783.99,880,1046.5];
+
+function load(i){
+  idx=i;lv=ORDER[i];items=lv.items.map(o=>({...o,turns:o.rot||0}));items.forEach(o=>o.ang=angle(o.turns));
+  moves=0;history=[];assisted=false;won=false;winAt=0;hint=null;parts=[];beams=new Map();litPrev=new Set();clearTimeout(winTimer);
+  save.last=i;store();
+  $('win').hidden=$('map').hidden=true;
+  $('num').textContent=`Livello ${i+1}/${ORDER.length}`;
+  $('name').textContent=lv.name;$('par').textContent=lv.par;$('tip').textContent=TIPS[lv.id]||'';
+  update();
+}
+const angle=t=>-Math.PI/4+t*Math.PI/2;
+function update(){
+  res=trace(lv.size,items,i=>items[i].rot);
+  const fresh=res.segs.filter(s=>{const o=beams.get(s.k);return !o||o.col!==s.col||o.r1!==s.r1||o.c1!==s.c1});
+  const d0=fresh.length?Math.min(...fresh.map(s=>s.d)):0,next=new Map();
+  for(const s of res.segs)next.set(s.k,{...s,born:fresh.includes(s)?now+(s.d-d0)/SPEED:beams.get(s.k).born});
+  beams=next;
+  arrive=items.map(it=>{let t=0;for(const s of beams.values())if(s.r2===it.r&&s.c2===it.c)t=Math.max(t,s.born+1/SPEED);return t});
+  winAt=!won&&isWin(items,res)?Math.max(...arrive)+.25:0;
+  $('moves').textContent=moves;$('bUndo').disabled=!history.length||won;
+}
+const got=i=>now>=arrive[i]?res.rec[i]:0;
+function turn(i,dir){
+  items[i].rot^=1;items[i].turns+=dir;tone(860+Math.random()*80,.08,.08);tone(1720,.05,.03,.01,'triangle');
+  burst(items[i],'#38bdf8',6);if(hint===i)hint=null;update();
+}
+function tap(e){
+  if(won)return;audio();
+  const b=cv.getBoundingClientRect(),c=Math.floor((e.clientX-b.left-bx)/cell),r=Math.floor((e.clientY-b.top-by)/cell);
+  const i=items.findIndex(o=>o.r===r&&o.c===c&&(o.t==='m'||o.t==='s'));
+  if(i<0)return;moves++;history.push(i);turn(i,1);
+}
+cv.addEventListener('click',tap);
+function undo(){if(won||!history.length)return;audio();moves--;assisted=true;turn(history.pop(),-1)}
+function burst(it,color,n){
+  for(let k=0;k<n;k++){const a=Math.random()*7,s=40+Math.random()*170;parts.push({x:bx+(it.c+.5)*cell,y:by+(it.r+.5)*cell,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.4+Math.random()*.5,color})}
+}
+function win(){
+  won=true;winAt=0;flash=1;
+  const stars=moves<=lv.par&&!assisted?3:moves<=lv.par+2?2:1;
+  save.stars[lv.id]=Math.max(save.stars[lv.id]||0,stars);store();
+  items.forEach(it=>{if(it.t==='c')burst(it,COL[it.col],34)});
+  [...SCALE,1318.5,1568].forEach((f,i)=>tone(f,.6,.09,i*.07,'triangle'));
+  $('bUndo').disabled=true;
+  winTimer=setTimeout(()=>{
+    $('wTitle').textContent=lv.name+' risolto!';
+    $('wStars').innerHTML=[0,1,2].map(i=>`<span style="animation-delay:${.15+i*.22}s">${i<stars?'★':'☆'}</span>`).join('');
+    $('wText').textContent=`${moves} mosse, par ${lv.par}. `+(stars===3?'Perfetto!':'Per 3 stelle: risolvi nel par, senza aiuto né annulla.');
+    $('bNext').textContent=idx===ORDER.length-1?'Ricomincia dal primo':'Prossimo livello ➔';
+    $('win').hidden=false;
+  },800);
+}
+function openMap(){
+  const box=$('tiers');box.innerHTML='';let n=0;
+  LEVELS.forEach((ch,k)=>{
+    const h=document.createElement('h3');h.style.color=ch.color;h.textContent=`${k+1}. ${ch.name} · ${ch.levels.reduce((a,l)=>a+(save.stars[l.id]||0),0)}/27 ★`;
+    const row=document.createElement('div');row.className='grid';
+    ch.levels.forEach(l=>{const at=n++,s=save.stars[l.id]||0,b=document.createElement('button');b.className='tile'+(at===idx?' cur':'');b.title=l.name;b.innerHTML=`${at+1}<em>${'★'.repeat(s)+'☆'.repeat(3-s)}</em>`;b.onclick=()=>{audio();load(at)};row.appendChild(b)});
+    box.append(h,row);
+  });
+  $('win').hidden=true;$('map').hidden=false;
+}
+$('bHome').onclick=()=>{location.href='../index.html'};
+$('bMap').onclick=$('bWinMap').onclick=openMap;
+$('bClose').onclick=()=>{$('map').hidden=true;if(won)$('win').hidden=false};
+$('bNext').onclick=()=>load((idx+1)%ORDER.length);
+$('bReset').onclick=()=>{audio();load(idx)};
+$('bUndo').onclick=undo;
+$('bHint').onclick=()=>{if(won)return;audio();const i=items.findIndex(o=>o.sol!==undefined&&o.rot!==o.sol);if(i>=0){hint=i;assisted=true;tone(920,.2,.09)}};
+$('bSym').onclick=()=>{save.sym=!save.sym;store()};
+$('bAudio').onclick=e=>{audio();muted=!muted;if(master)master.gain.value=muted?0:1;e.currentTarget.textContent=muted?'🔇':'🔊'};
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='z')undo()});
+
+/* disegno */
+function box(x,y,w,h,r){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h)}
+function circle(x,y,r){g.beginPath();g.arc(x,y,r,0,Math.PI*2)}
+function line(x1,y1,x2,y2){g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+function text(t,x,y,size,color){g.font=`700 ${size}px Inter,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle=color;g.fillText(t,x,y)}
+function draw(dt){
+  const dpr=Math.min(devicePixelRatio||1,2),W=cv.clientWidth,H=cv.clientHeight;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const N=lv.size;cell=Math.max(10,Math.floor(Math.min((W-28)/N,(H-28)/N,86)));bx=Math.floor((W-cell*N)/2);by=Math.floor((H-cell*N)/2);
+  const mid=(r,c)=>[bx+(c+.5)*cell,by+(r+.5)*cell],u=cell/70;
+  g.fillStyle='#090f1d';g.strokeStyle='rgba(148,163,184,.22)';g.lineWidth=1.5;box(bx-10,by-10,cell*N+20,cell*N+20,18);g.fill();g.stroke();
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){g.fillStyle=(r+c)%2?'#0d1424':'#101a2e';box(bx+c*cell+2,by+r*cell+2,cell-4,cell-4,8);g.fill();g.fillStyle='rgba(148,163,184,.18)';circle(...mid(r,c),1.6);g.fill()}
+  g.save();g.globalCompositeOperation='lighter';g.lineCap='round';
+  for(const s of beams.values()){
+    const f=Math.min(1,(now-s.born)*SPEED);if(f<=0)continue;
+    const [x1,y1]=mid(s.r1,s.c1),[x2,y2]=mid(s.r2,s.c2),x=x1+(x2-x1)*f,y=y1+(y2-y1)*f;
+    for(const [w,a,col] of [[18,.2,COL[s.col]],[7,.75,COL[s.col]],[2,.95,'#fff']]){g.strokeStyle=col;g.globalAlpha=a;g.lineWidth=w*u;line(x1,y1,x,y)}
+    const p=(now*2.2)%1;if(p<f){g.fillStyle='#fff';circle(x1+(x2-x1)*p,y1+(y2-y1)*p,3*u);g.fill()}
+    if(f<1){g.fillStyle='#fff';g.globalAlpha=1;circle(x,y,6*u);g.fill()}
+  }
+  g.restore();
+  items.forEach((it,i)=>{
+    const [x,y]=mid(it.r,it.c),h=cell*.4;
+    if(hint===i){g.strokeStyle=`rgba(253,224,71,${.6+.4*Math.sin(now*10)})`;g.lineWidth=3;box(x-h-4,y-h-4,h*2+8,h*2+8,11);g.stroke()}
+    g.save();g.translate(x,y);
+    if(it.t==='w'){const gr=g.createLinearGradient(-h,-h,h,h);gr.addColorStop(0,'#34425e');gr.addColorStop(1,'#141c2c');g.fillStyle=gr;g.strokeStyle='rgba(148,163,184,.4)';g.lineWidth=1.5;box(-h,-h,h*2,h*2,8);g.fill();g.stroke()}
+    else if(it.t==='e'){const col=COL[it.col];g.rotate((it.d-1)*Math.PI/2);g.fillStyle='#0f172a';g.strokeStyle=col;g.shadowColor=col;g.shadowBlur=14;g.lineWidth=2.4;box(-h*.84,-h*.72,h*1.45,h*1.44,9);g.fill();g.stroke();g.fillStyle=col;box(h*.52,-h*.34,h*.42,h*.68,3);g.fill();g.rotate(-(it.d-1)*Math.PI/2);if(save.sym)text(NAME[it.col],0,0,13*u,'#fff');else{g.fillStyle='#fff';circle(0,0,4*u);g.fill()}}
+    else if(it.t==='m'||it.t==='s'){
+      it.ang+=(angle(it.turns)-it.ang)*Math.min(1,dt*18);
+      g.fillStyle='rgba(30,41,59,.65)';g.strokeStyle='rgba(148,163,184,.4)';g.lineWidth=1.2;circle(0,0,h*.9);g.fill();g.stroke();
+      g.rotate(it.ang);g.lineCap='round';const L=cell*.32;
+      if(it.t==='s'){g.strokeStyle='#38bdf8';g.shadowColor='#38bdf8';g.shadowBlur=12;g.lineWidth=6*u;g.setLineDash([7*u,6*u]);line(-L,0,L,0)}
+      else{g.strokeStyle='#64748b';g.lineWidth=8*u;line(-L,0,L,0);g.strokeStyle='#f8fafc';g.shadowColor='#38bdf8';g.shadowBlur=9;g.lineWidth=3*u;line(-L,0,L,0)}
+    }
+    else if(it.t==='f'){const col=COL[it.col];g.strokeStyle=col;g.fillStyle=col+'55';g.shadowColor=col;g.shadowBlur=12;g.lineWidth=2.5;g.beginPath();g.moveTo(0,-h*.85);g.lineTo(h*.85,0);g.lineTo(0,h*.85);g.lineTo(-h*.85,0);g.closePath();g.fill();g.stroke();if(save.sym)text(NAME[it.col],0,0,13*u,'#fff')}
+    else if(it.t==='p'){g.strokeStyle='#fb923c';g.shadowColor='#fb923c';g.shadowBlur=14;g.lineWidth=3*u;for(let k=0;k<3;k++){g.beginPath();g.arc(0,0,h*(.85-k*.23),now*(2+k)+k*2,now*(2+k)+k*2+4.4);g.stroke()}}
+    else if(it.t==='x'){const bad=got(i)>0;g.fillStyle=bad?'#7f1d1d':'#1e1b2e';g.strokeStyle=bad?'#f87171':'#a78bfa';g.lineWidth=2.4;if(bad){g.shadowColor='#ef4444';g.shadowBlur=18}circle(0,0,h*.68);g.fill();g.stroke();text('✕',0,1,26*u,bad?'#fff':'#a78bfa')}
+    else{const col=COL[it.col],v=got(i),on=v===it.col,r=cell*.27;
+      if(on){g.fillStyle=col;g.globalAlpha=.3;circle(0,0,r*(1.75+.14*Math.sin(now*6)));g.fill();g.globalAlpha=1}
+      g.save();g.rotate(now*(on?2.5:.6));g.strokeStyle=col;g.lineWidth=on?3:2;g.setLineDash([7*u,5*u]);circle(0,0,r+6*u);g.stroke();g.restore();
+      g.fillStyle=on?col:'#0f172a';g.strokeStyle=v&&!on?'#ef4444':col;g.lineWidth=2.4;g.beginPath();for(let k=0;k<6;k++){const a=k*Math.PI/3-Math.PI/6;g[k?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}g.closePath();g.fill();g.stroke();
+      if(save.sym)text(NAME[it.col],0,0,12*u,on?'#050811':'#fff');
+      else if(on){g.fillStyle='#fff';circle(0,0,r*.4);g.fill()}
+      else{const bits=[1,2,4].filter(b=>it.col&b);bits.forEach((b,k)=>{g.fillStyle=COL[b];circle((k-(bits.length-1)/2)*8*u,0,3*u);g.fill()})}
+    }
+    g.restore();
+  });
+  g.save();g.globalCompositeOperation='lighter';
+  parts=parts.filter(p=>(p.life-=dt)>0);
+  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.94;p.vy*=.94;g.globalAlpha=Math.min(1,p.life*2);g.fillStyle=p.color;circle(p.x,p.y,2.6);g.fill()}
+  g.restore();
+  if(flash>0){g.fillStyle=`rgba(186,230,253,${flash*.35})`;g.fillRect(0,0,W,H);flash-=dt*2}
+}
+let last=0;
+function loop(ts){
+  const dt=Math.min(.033,(ts-last)/1000||0);last=ts;now+=dt;
+  let total=0,lit=0;
+  items.forEach((it,i)=>{if(it.t!=='c')return;total++;if(got(i)===it.col){lit++;if(!litPrev.has(i)){litPrev.add(i);burst(it,COL[it.col],20);tone(SCALE[(lit-1)%5],.5,.11,0,'triangle')}}else litPrev.delete(i)});
+  $('lit').textContent=lit+'/'+total;
+  if(pad){pad.gain.value=.02+.03*lit/total;pad.filter.frequency.value=300+1500*lit/total}
+  if(winAt&&now>=winAt)win();
+  draw(dt);requestAnimationFrame(loop);
+}
+load(Math.min(save.last|0,ORDER.length-1));requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
