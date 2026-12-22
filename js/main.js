@@ -162,6 +162,25 @@ function showModal(type) {
   }
 }
 
+// ───────── Secondo gioco: Candy-Man ─────────
+let candy = null;
+async function openCandy() {
+  sound.init();
+  if (!candy) {
+    const { CandyGame } = await import('./candy/game.js');
+    candy = new CandyGame({
+      root: document.getElementById('candyRoot'),
+      sound,
+      getBatteries: () => Object.values(saveData).reduce((n, w) => n + (w && w.batteries ? w.batteries : 0), 0),
+      onExit: () => { openMap(); }
+    });
+  }
+  mode = 'candy';
+  mapOverlay.classList.add('hidden');
+  candy.open();
+}
+document.getElementById('btnCandy').onclick = openCandy;
+
 function openMap() {
   mode = 'map';
   modalOverlay.classList.add('hidden');

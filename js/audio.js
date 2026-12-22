@@ -19,11 +19,11 @@ export class SoundFX {
     return this.muted;
   }
 
-  playTone(freq, endFreq, duration, type = 'sine', vol = 0.14) {
+  playTone(freq, endFreq, duration, type = 'sine', vol = 0.14, delay = 0) {
     if (this.muted) return;
     this.init();
     if (!this.ctx) return;
-    const now = this.ctx.currentTime;
+    const now = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = type;
@@ -73,6 +73,44 @@ export class SoundFX {
     [523, 659, 784].forEach((f, i) => {
       setTimeout(() => this.playTone(f, f, 0.16, 'triangle', 0.13), i * 85);
     });
+  }
+
+  // ───── Candy-Man ─────
+  cmStart() {
+    [523, 659, 784, 1046].forEach((f, i) => this.playTone(f, f, 0.14, 'triangle', 0.12, i * 0.09));
+  }
+
+  cmChomp() {
+    this._alt = !this._alt;
+    this.playTone(this._alt ? 420 : 520, this._alt ? 560 : 700, 0.07, 'square', 0.05);
+  }
+
+  cmPower(mechanic) {
+    const f = mechanic === 'freeze' ? [1318, 1046, 784, 523] : mechanic === 'turbo' ? [392, 523, 659, 988] : [330, 440, 554, 740];
+    f.forEach((x, i) => this.playTone(x, x * 1.25, 0.12, 'sawtooth', 0.09, i * 0.06));
+  }
+
+  cmGhost(combo = 1) {
+    const b = 380 + combo * 90;
+    this.playTone(b, b * 2.2, 0.18, 'square', 0.1);
+  }
+
+  cmBonus() {
+    [784, 988, 1175, 1568].forEach((f, i) => this.playTone(f, f, 0.14, 'triangle', 0.13, i * 0.07));
+  }
+
+  cmDie() {
+    this.playTone(520, 70, 0.7, 'sawtooth', 0.14);
+    this.playTone(260, 40, 0.8, 'triangle', 0.1, 0.1);
+  }
+
+  cmClear() {
+    [523, 659, 784, 1046, 1318].forEach((f, i) => this.playTone(f, f, 0.2, 'triangle', 0.14, i * 0.1));
+    [392, 523, 659, 784].forEach((f, i) => this.playTone(f, f, 0.5, 'sine', 0.07, 0.5 + i * 0.02));
+  }
+
+  cmOver() {
+    [392, 330, 262, 196].forEach((f, i) => this.playTone(f, f * 0.96, 0.3, 'triangle', 0.13, i * 0.22));
   }
 
   win(isChristmas = false) {
