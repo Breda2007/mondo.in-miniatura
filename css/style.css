@@ -253,6 +253,19 @@ html, body {
   color: #fde047;
   font-weight: 800;
 }
+.world-trait {
+  position: relative;
+  z-index: 1;
+  margin-top: 8px;
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: #0f172a;
+  background: var(--accent);
+}
+.world-trait:empty { display: none; }
 .world-card.cleared .world-status { color: #86efac; }
 .pips { display: inline-flex; gap: 5px; }
 .pips i {
